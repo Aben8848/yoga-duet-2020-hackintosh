@@ -9,6 +9,14 @@
 
 ---
 
+```bash
+git clone git@github.com:Aben8848/yoga-duet-2020-hackintosh.git   # 或 https://github.com/Aben8848/yoga-duet-2020-hackintosh.git
+```
+
+> 仓库同步更新于 <https://github.com/Aben8848/yoga-duet-2020-hackintosh>。三码已置占位值，克隆后按「五、快速开始」第 1 步换成你自己的。
+
+---
+
 ## 一、当前状态（实机实测，非"理论上"）
 
 | 部件 | 状态 | 说明 |
