@@ -1,0 +1,8 @@
+== launchd 外放守护 ==
+-	0	local.alc287amp
+
+== COEF 读回 ==
+nid = 0x20, verb = 0x4c0, param = 0x0
+0x00000000
+nid = 0x20, verb = 0x4c0, param = 0x0
+0x00000000

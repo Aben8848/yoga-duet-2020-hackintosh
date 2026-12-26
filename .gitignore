@@ -1,0 +1,12 @@
+# macOS
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+
+# 截图临时目录（未采用的截图）
+screenshots/_unused/
+
+# EFI 分区上的运行时日志与 NVRAM dump
+EFI/opencore-*.txt
+EFI/OC/*.log

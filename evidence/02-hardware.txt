@@ -1,0 +1,27 @@
+== CPU ==
+Intel(R) Core(TM) i5-10210U CPU @ 1.60GHz
+8
+17179869184
+MacBookPro16,3
+
+== 机型 ==
+Hardware:
+
+    Hardware Overview:
+
+      Model Name: MacBook Pro
+      Model Identifier: MacBookPro16,3
+      Processor Name: Quad-Core Intel Core i5
+      Processor Speed: 2.11 GHz
+      Number of Processors: 1
+      Total Number of Cores: 4
+      L2 Cache (per Core): 256 KB
+      L3 Cache: 6 MB
+      Hyper-Threading Technology: Enabled
+      Memory: 16 GB
+      System Firmware Version: 2094.80.5.0.0
+      OS Loader Version: 583~6033
+      Serial Number (system): SERIAL0000000
+      Hardware UUID: 00000000-0000-4000-8000-000000000000
+      Provisioning UDID: 00000000-0000-4000-8000-000000000000
+

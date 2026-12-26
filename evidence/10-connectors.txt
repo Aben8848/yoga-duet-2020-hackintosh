@@ -1,0 +1,20 @@
+# 采集时间: 2026-12-26 16:32:00 CST
+# 目的: 确认核显 framebuffer 的 connector 类型（内屏 eDP + 两个 DP，对应 USB-C DP Alt Mode）
+$ ioreg -rc AppleIntelFramebuffer -d 1 | grep -E '"connector-type"|"port-number"'
+      "connector-type" = <02000000>
+      "port-number" = 0
+      "connector-type" = <00040000>
+      "port-number" = 5
+      "connector-type" = <00040000>
+      "port-number" = 6
+
+# connector-type 值: 02000000=LVDS/eDP(内屏)  00040000=DP
+$ displayplacer list  (内屏当前模式)
+Persistent screen id: 975590A5-804B-A164-6FBC-1932A5B09B18
+Resolution: 1600x1000
+Scaling: off
+
+$ 硬件接口(USB 控制器, 说明三个 USB-C 挂在 xHCI 上)
+    USB 3.1 Bus:
+      Host Controller Driver: AppleUSBXHCISPT
+        Bluetooth USB Host Controller:

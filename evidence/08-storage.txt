@@ -1,0 +1,27 @@
+== 磁盘 ==
+   Device / Media Name:       SAMSUNG MZALQ512HALU-000L2
+   Protocol:                  PCI-Express
+   SMART Status:              Verified
+   Disk Size:                 512.1 GB (512110190592 Bytes) (exactly 1000215216 512-Byte-Units)
+
+== NVMe 型号 ==
+NVMExpress:
+
+    Generic SSD Controller:
+
+        SAMSUNG MZALQ512HALU-000L2:
+
+          Capacity: 512.11 GB (512,110,190,592 bytes)
+          TRIM Support: Yes
+          Model: SAMSUNG MZALQ512HALU-000L2
+          Revision: AL2QFXV7
+          Serial Number: SSD0000000000
+          Link Width: x4
+          Link Speed: 8.0 GT/s
+          Detachable Drive: No
+          BSD Name: disk0
+          Partition Map Type: GPT (GUID Partition Table)
+          Removable Media: No
+          S.M.A.R.T. status: Verified
+          Volumes:
+            EFI:

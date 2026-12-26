@@ -1,0 +1,128 @@
+# 变更记录
+
+本仓库记录**两台同型号实机**的适配过程：第一台从零跑通，第二台复用第一台的 EFI 与三码，
+并补掉外放、显示、电源三块遗留问题。
+
+---
+
+## v1.5 — 2026-12-26（充电异常闭环）
+
+### 结论
+- 拔掉 USB-C 扩展坞、适配器直插**左侧口**后复测：3 分钟 **+94 mAh**、电压 8.33→8.37 V（约 18 W 入电池），
+  真实充电。此前"插着电却在掉电"的主因是**扩展坞的 PD 直通功率不足**，与 SMC/EC 补丁无关。
+- 纠正上一版的一个误判字段：`ChargerData/ChargingCurrent` 在本机**充电时也读 0**，不能当判据；
+  可靠判据是 **mAh 走势 + 电池电压区间**（放电 7.91–8.10 V / 充电 8.33–8.37 V）。
+
+### 文档
+- `docs/07` 第 7.3 节改写（误判字段澄清 + 双判据表），新增 7.6 节"实测结论（问题闭环）"与处置建议。
+- `docs/11` 充电一栏由 ⚠️ 改回 ✅，并注明"经坞会只维持不充电"。
+- `evidence/11-charging-anomaly.txt` 补处置后复测原始输出。
+
+---
+
+## v1.4 — 2026-12-26（充电异常判定）
+
+### 新增
+- `scripts/power/battery-watch.sh`：按电池实际容量（mAh）走势判定"是否真的在充电"，
+  不采信 `IsCharging` 与 `Amperage` 符号（本机符号与 Apple 约定相反，放电时也为正）。
+- `docs/07` 第 7 节：AC 已连接却掉电的实测案例（9 分钟净掉 87 mAh）、
+  `ChargerData ChargingCurrent = 0` 的判据、6 类原因与 3 步排查顺序。
+- `evidence/11-charging-anomaly.txt`：本次现象的命令原始输出。
+
+### 修正
+- `docs/07` 第 5 节电池容量改为实测值（`MaxCapacity 4700 / DesignCapacity 5338`，≈88%）。
+
+---
+
+## v1.3 — 2026-12-26（隐私复查 + 外接显示 + Wi-Fi 替代方案）
+
+### 新增
+- `docs/13-外接显示与TypeC视频输出.md`：左侧两个全功能 USB-C 支持 DP Alt Mode（规格 4K@60Hz）的
+  硬件依据、核显 framebuffer 暴露两个 DP connector（port 5/6）的实测证据、转接设备选型、
+  外屏不亮的 6 步排查顺序。
+- `docs/14-WiFi替代方案.md`：itlwm 的能力边界（无 `IO80211` / 无 AWDL）、
+  7 种替代路线对比表（保持现状 / AirportItlwm 社区版 / 换博通卡 / USB Wi-Fi / USB-C 转 RJ45 /
+  手机共享 / 随身 Wi-Fi），含 SIP 代价与本机可行性判定。
+- `evidence/10-connectors.txt`：connector 类型与当前显示模式的原始输出。
+
+### 修正
+- **换博通卡在本机不可行**：AX201 为 CNVio2（`_SB.PCI0.CNVI`），博通卡走 PCIe（`RP0X.PXSX`），
+  协议与针脚均不兼容，插上不识别；已在 `docs/14` 写明，避免复刻者白买卡。
+- `docs/11` 与 README 的「USB-C 视频输出」由 ❓ 未测改为 ✅ 可出画面，
+  并把"分辨率/扩展模式/DP 音频"单独列为未逐项记录项。
+- README "容易卡住的点" 由 4 条扩为 6 条（补 Wi-Fi/AWDL 与 Type-C 两条）。
+- README 状态表补「USB-C 视频输出 ✅」「有线网 ⚠️」，HiDPI 说明改为"起用 960×600、可回 1600×1000"。
+
+### 隐私
+- 8 张截图重新处理：系统设置截图裁掉整个侧边栏（含 Apple ID 名称与头像），
+  蓝牙页额外模糊「此 Mac 可被发现为 …」整行，终端截图为重新拍摄并裁掉标题栏（不再出现用户名/主机名），
+  电源页改为带行首锚点的 `ioreg` 抓取（不再带出电池 `Serial`）。
+- 全仓文本复查：`docs/`、`evidence/`、`scripts/` 中无真实序列号、MLB、UUID、ROM、IP、用户名、主机名；
+  `config.plist` 三码为占位值。`docs/04` 中出现的 `192.168.x.x` 仅为示例写法。
+
+---
+
+## v1.2 — 2026-12-26（第二台收尾 + 技术存档）
+
+### 新增
+- `docs/09-显示-HiDPI与旋转.md`：EDID override 原理、全部可用/不可用档位实测表、
+  `0→90` 需重启才生效的结论、无加速度计驱动的证据。
+- `docs/10-性能与功耗.md`：CPU/内存/磁盘/电池实测数据与 `pmset` 现状。
+- `docs/11-验证记录.md`：逐项功能实测状态（含"未验证"清单）。
+- `docs/12-复刻检查清单.md`：从零复刻的 10 阶段打勾清单。
+- `scripts/hidpi/`：内屏 HiDPI override 与安装脚本。
+- `scripts/rotate/`：4 档分辨率切换、黑屏盲操作救回、工具安装脚本。
+- `tools/displayplacer`（v1.4.0 Intel）。
+- `evidence/`：命令原始输出（已脱敏）。
+- `screenshots/`：8 张本机实拍（显示 / 声音 / 蓝牙 / 触控板 + 4 张终端证据）。
+
+### 修复
+- **外放（第二次修）**：确认「音频流重建会把 ALC287 的功放 COEF 复位」，
+  改为 LaunchAgent 每 2 秒重写（`RunAtLoad`），开机自启。
+- **关机掉电**：`FixShutdown` 缺失（补 `true`）+ BIOS `Always On USB` 仍供电；
+  `pmset` 调整为 `hibernatemode 0 / powernap 0 / womp 0`（已生效）。
+- **显示**：重新确认 HiDPI override 生效（`Resolution 960x600 / Scaling on`，
+  `UI Looks like 960x600`）。
+
+### 已知问题
+- 1080×675 HiDPI（背板恰好 2160×1350）被核显拒绝，最稳为 960×600。
+- 内屏 `degree:90` 不即时生效，必须重启。
+- 竖屏下触屏坐标未验证。
+
+---
+
+## v1.1 — 2026-12-25（第二台进入系统）
+
+### 新增
+- 第二台（同型号、三星硬盘、BIOS ERCN24WW）用第一台交接包引导成功。
+- `docs/05-声卡与外放.md`：ALC287 COEF 补丁首次落地（手工写入即时有声）。
+- `docs/07-电源与关机掉电.md`：用 `pmset -g log` 的 `Sleep/Wakes since boot: 0`
+  证明"真关机仍在耗电"，定位到 `FixShutdown` 与 `Always On USB`。
+- `docs/02-安装与引导.md` 第 3~4 节：EFI 落到内置 ESP 的完整命令与坑
+  （脏卷需 `fsck_msdos`；`bless` 在 SIP enabled 下报 `0xe00002e2`）。
+
+### 修复
+- 触屏 + 键盘同时失效：去掉重复注入的 `VoodooInput`，只保留独立一份。
+- 三星 PM991a 抹盘卡死 / 安装中 panic：`PC711ProbeForce`（`IOProbeScore=100000`）
+  抢注 + `SetApfsTrimTimeout=0`。
+
+---
+
+## v1.0 — 2026-12-21 ~ 12-24（第一台从零安装）
+
+### 新增
+- U 盘安装 macOS 15 Sequoia，OpenCore 引导，SMBIOS `MacBookPro16,3`。
+- `docs/01-硬件与BIOS.md`：机型、PCI 路径、DeviceProperties、BIOS 必改项。
+- `docs/03-触屏与输入.md`、`docs/04-无线与蓝牙.md`、`docs/06-三星PM991a.md`。
+- `docs/08-故障排查.md`：按现象反查的排障表。
+- `scripts/alc287-amp.sh`、`tools/alc-verb`。
+- 第一台导出 `EFI/`（25 个 kext、5 个 ACPI、5 个 UEFI 驱动）。
+
+### 清理
+- EFI 内删除未启用 kext：`AppleALC66`、`AppleALC.kext.bak-裁剪版`、
+  `PC711Probe.kext`（非 Force 版）、`VoodooHDA.kext`。
+- 删除数十份 `config.plist.bak-*` 历史副本与 `._*` AppleDouble 文件。
+
+### 备注
+- 第一台原厂 SN 会触发 DEP 组织注册拦截（Error -44,006），改用生成三码后正常。
+- 第一台 BIOS 为 ERCN20WW，第二台 ERCN24WW，配置通用。

@@ -1,0 +1,13 @@
+# SSD 顺序写/读粗测（512MB，dd，仅作量级参考）
+# 2026-12-26, Samsung MZALQ512HALU-000L2 (PM991a), APFS, macOS 15.8.5
+
+== 写 ==
+$ dd if=/dev/zero of=/tmp/ddtest bs=1m count=512
+536870912 bytes transferred in 0.525284 secs (1022058376 bytes/sec)     # ≈ 1022 MB/s
+
+== 读（受页缓存影响，偏乐观）==
+$ dd if=/tmp/ddtest of=/dev/null bs=1m
+536870912 bytes transferred in 0.094447 secs (5684361727 bytes/sec)     # ≈ 5.7 GB/s（缓存命中）
+
+# PM991a 官方量级：顺序读 ~2.2GB/s、顺序写 ~1.0GB/s，与实测写入一致。
+# 结论：这块盘的速度不是瓶颈，真正的坑是 macOS 原生 NVMe 驱动会误判它（见 docs/06）。

@@ -1,0 +1,70 @@
+# 采集时间: 2026-12-26 16:55:33 CST
+# 场景: 用户报告“电源没拔，但电量在下降”；采集时机器上接着 USB-C 扩展坞(USB3.2 Hub + 千兆网卡)
+
+$ pmset -g batt
+Now drawing from 'AC Power'
+ -InternalBattery-0 (id=6619235)	77%; charging; 2:13 remaining present: true
+
+$ system_profiler SPPowerDataType | grep -A5 'AC Charger'
+    AC Charger Information:
+
+      ID: 0x0100
+      Wattage (W): 60
+      Revision: 0x0000
+      Family: 0x00ba
+
+$ ioreg -rc AppleSmartBattery | grep -E 'Amperage|CurrentCapacity|ChargingCurrent|ExternalConnected|IsCharging'
+      "AppleRawCurrentCapacity" = 3454
+      "Voltage" = 8056
+      "MaxCapacity" = 4700
+      "CurrentCapacity" = 3454
+      "LegacyBatteryInfo" = {"Amperage"=835,"Flags"=7,"Capacity"=4700,"Current"=3454,"Voltage"=8056,"Cycle Count"=137}
+      "ChargerData" = {"ChargingVoltage"=8000,"ChargingCurrent"=0}
+      "BatteryData" = {"StateOfCharge"=73,"CellVoltage"=(16000),"Serial"="815","DesignCapacity"=5338,"CycleCount"=137,"Voltage"=8042,"LifetimeData"={"UpdateTime"=1798275331}}
+      "InstantAmperage" = 915
+      "FullyCharged" = No
+      "Amperage" = 835
+      "IsCharging" = Yes
+      "ExternalConnected" = Yes
+
+# 6 分钟容量走势（每 20s）
+# 3527 → 3501 → 3489 → 3480 → 3464 mAh  (净下降 63 mAh ≈ 持续放电)
+采样 180s（每 15s 一次），期间请保持电源连接状态不变...
+时间      容量mAh   电压mV   系统认为   AC     状态
+16:55:35    3454     8056       Yes    Yes  (835 mA)
+16:55:50    3454     8056       Yes    Yes  (835 mA)
+16:56:06    3454     8056       Yes    Yes  (835 mA)
+16:56:21    3454     8056       Yes    Yes  (835 mA)
+16:56:37    3444     8054       Yes    Yes  (305 mA)
+16:56:52    3444     8054       Yes    Yes  (305 mA)
+16:57:07    3444     8054       Yes    Yes  (305 mA)
+16:57:23    3444     8054       Yes    Yes  (305 mA)
+16:57:38    3440     8067       Yes    Yes  (309 mA)
+16:57:54    3440     8067       Yes    Yes  (309 mA)
+16:58:09    3440     8067       Yes    Yes  (309 mA)
+16:58:24    3440     8067       Yes    Yes  (309 mA)
+
+== 结论 ==
+起始 3454 mAh → 结束 3440 mAh，净变化 -14 mAh
+→ 实际在放电：电源没有真正供电（换口/换线/去掉扩展坞后重测）
+
+# ===== 处置后复测 2026-12-26 17:15:52 CST =====
+# 条件: 拔掉 USB-C 扩展坞，适配器直插左侧口
+$ pmset -g batt
+Now drawing from 'AC Power'
+ -InternalBattery-0 (id=6619235)	82%; charging; 0:28 remaining present: true
+$ ioreg ... ChargerData
+"Voltage" = 8407
+"CurrentCapacity" = 3690
+"LegacyBatteryInfo" = {"Amperage"=2124,"Flags"=7,"Capacity"=4700,"Current"=3690,"Voltage"=8407,"Cycle Count"=137}
+"ChargerData" = {"ChargingVoltage"=8000,"ChargingCurrent"=0}
+"BatteryData" = {"StateOfCharge"=78,"CellVoltage"=(16000),"Serial"="815","DesignCapacity"=5338,"CycleCount"=137,"Voltage"=8428,"LifetimeData"={"UpdateTime"=1798276552}}
+"Amperage" = 2124
+$ 3 分钟采样（每 15s）
+3455 → 3486 → 3502 → 3537 → 3549 mAh  (净 +94 mAh，电压 8328→8370 mV)
+# 结论: 真实充电，约 17-18W 入电池；坞的 PD 直通是此前“插电掉电”的主因
+
+# USB 设备（确认坞已移除，只剩内置摄像头）
+      "USB Product Name" = "Duet 7 USB Composite Device"
+      "USB Product Name" = "Integrated RGB Camera"
+      "USB Product Name" = "Intergrated Rear Camera"

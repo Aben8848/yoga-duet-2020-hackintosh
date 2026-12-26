@@ -1,0 +1,14 @@
+== sw_vers ==
+ProductName:		macOS
+ProductVersion:		15.8.5
+BuildVersion:		24H350
+
+== uname ==
+Darwin localhost 24.6.0 Darwin Kernel Version 24.6.0: Fri Nov 20 15:31:39 PST 2026; root:xnu-11417.140.69.714.21~3/RELEASE_X86_64 x86_64
+
+== csrutil ==
+System Integrity Protection status: enabled.
+
+== boot-args ==
+boot-args	-v debug=0x100 keepsyms=1 -igfxblt alcverbs=1
+
