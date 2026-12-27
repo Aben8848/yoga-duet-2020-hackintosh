@@ -5,6 +5,37 @@
 
 ---
 
+## v1.6 — 2026-12-27（冷启动反复重启 / 睡眠唤醒 panic 定位：PM991a 掉 PCIe 链路）
+
+### 结论
+- **两个症状同一根因**：原装三星 PM991a 在冷启动和睡眠唤醒时都会把 PCIe 链路丢掉。
+  panic 原文 `nvme: "3rd party NVMe controller. PCI link down ... CSTS=0xffffffff VID=0xffff DID=0xffff"`
+  @ `IONVMeController.cpp:5713`，说明设备已从总线上消失，不是超时、不是 TRIM、不是队列深度。
+- **不是 OpenCore 的问题**：12-27 那次开机共上电 6 次，6 份 OC 日志**全部**走到
+  `AAPL: #[EB|LOG:EXITBS:START]`（均已成功交棒 `boot.efi`），失败发生在 macOS 内核阶段；
+  `last reboot` 只记录到最后成功那次，前 5 次连 wtmp 都没写进去。
+- **排除电量**：反复重启期间 `Using AC (Charge: 87 → 91%)`，一直插电且在充电。
+- **权威依据**：Dortania Anti-Hackintosh Buyers Guide 把 Samsung PM981/PM991 列为 **NOT supported**，
+  并写明"即便用 NVMeFix 修过，仍有大量 kernel panic"；中文资料同样点名 `MZALQ512HALU` 必须避开。
+  → 配置层无解，**换 2242 盘是唯一根治手段**。
+
+### 变更
+- `docs/06` 新增第 8–11 节：链路掉线现象、已排除的猜测表、已做的缓解（含边界）、
+  结论与权威依据、**M.2 2242 换盘清单**（含 970 EVO Plus 只有 2280 装不进等坑）；
+  第 6 节换盘建议表同步修正。
+- `docs/07` 新增第 8 节：`PowerTimeoutKernelPanic=false` 与 `standby/autopoweroff/powernap=0`
+  为什么这么改、怎么复核，以及"别误解成睡眠已可用"的现状说明。
+- `README` 状态表新增"冷启动（关机后再开）"行，睡眠行标为**受限**并注明根因；
+  "最容易卡住的六个点"第 2 条扩写为超时 + 链路掉线两件事；验证与遗留区分"已知受限 / 未验证"。
+- 新增证据：`evidence/12-nvme-link-down-panic.txt`（panic 原文与判读）、
+  `evidence/13-coldboot-retry-logs.txt`（当天 6 次上电的 OC 交棒时间表）。
+
+### 复测记录（2026-12-27）
+- 冷启动 6 次上电 → 第 6 次进系统；间隔 22→47 秒，越试越易过，与"冷态链路训练不稳定"吻合。
+- 合盖睡觉醒仍会黑屏无反应（12-26 19:14 panic 同一处）。
+
+---
+
 ## v1.5 — 2026-12-26（充电异常闭环）
 
 ### 结论

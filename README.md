@@ -32,7 +32,8 @@ git clone git@github.com:Aben8848/yoga-duet-2020-hackintosh.git   # 或 https://
 | **内置扬声器（外放）** | ✅ | **ALC287 功放 COEF 补丁 + 常驻守护**，见 `docs/05` |
 | 电池 / 充电 | ✅ | SMCBatteryManager；137 循环，容量 ≈88% |
 | 关机彻底断电 | ⚠️ | `FixShutdown=true` 已设；**8 小时静置复测待做** |
-| 睡眠 | ⚠️ | 未长测；`hibernatemode 0`，日常建议关机 |
+| **冷启动（关机后再开）** | ⚠️ **受限** | 要试 3–6 次才进系统，根因是原装 PM991a 掉 PCIe 链路，非配置问题，见 `docs/06` 第 8–11 节 |
+| 睡眠 | ⚠️ **受限** | 合盖睡觉醒会 panic（同一根因）。已关 `PowerTimeoutKernelPanic`、`standby/autopoweroff/powernap=0`；日常建议拔坞后关机 |
 | HiDPI 缩放 | ✅ | 起用 960×600（背板 1920×1200）；也可回 1600×1000，`docs/09` |
 | **USB-C 视频输出** | ✅ | 左侧两个全功能口支持 DP Alt Mode，实机可出画面；核显已暴露 2 个 DP connector，`docs/13` |
 | 有线网（USB-C 转 RJ45） | ⚠️ | RTL8156B 免驱（`cdc.ncm`）路线明确，未插过实测，`docs/14` |
@@ -109,7 +110,7 @@ HiDPI 生效状态（`Resolution 960x600 / Scaling on`，`UI Looks like 960x600`
 │   ├── 03-触屏与输入.md            # VoodooI2C / VoodooInput 冲突
 │   ├── 04-无线与蓝牙.md
 │   ├── 05-声卡与外放.md            # ★ ALC287 功放 COEF（本仓库核心）
-│   ├── 06-三星PM991a.md            # ★ 75 秒超时与 kalloc panic
+│   ├── 06-三星PM991a.md            # ★ 75 秒超时、kalloc panic、PCIe 链路掉线、换盘清单
 │   ├── 07-电源与关机掉电.md
 │   ├── 08-故障排查.md
 │   ├── 09-显示-HiDPI与旋转.md      # ★ EDID override、旋转半即时
@@ -167,11 +168,15 @@ ALC287 的扬声器功放**不在标准 pin/verb 体系里**，挂在 vendor 节
 解法：`alc-verb` 写一组 COEF，并用 LaunchAgent **常驻重写**（每 2 秒，CPU 占用 0%）。
 → `docs/05-声卡与外放.md`
 
-### 2. 三星 PM991a 会 75 秒写超时 + kalloc panic
+### 2. 三星 PM991a 会 75 秒写超时 + kalloc panic，且会掉 PCIe 链路
 
 原厂 PM991a 被 macOS NVMe 驱动误判，必须用 `PC711ProbeForce`（`IOProbeScore=100000`）
 抢在 `AppleNVMe` 之前接管，并 `SetApfsTrimTimeout=0`。否则：抹盘卡死、安装到一半 panic。
-→ `docs/06-三星PM991a.md`
+
+更麻烦的是**链路掉线**：合盖睡觉醒 panic、关机后冷启动要试好几次，
+panic 里 `CSTS=0xffffffff / VID=0xffff` 说明设备已从总线消失——这条**配置层无解**。
+Dortania 把 PM981/PM991 明确列为 NOT supported，根治只能换 2242 盘。
+→ `docs/06-三星PM991a.md`（第 8–11 节含证据与换盘清单）
 
 ### 3. 触屏一开，键盘就死 = VoodooInput 重复注入
 
@@ -229,8 +234,10 @@ boot-args：`-v debug=0x100 keepsyms=1 -igfxblt alcverbs=1`
 
 - 已逐项实测并留了命令输出的：显示/显卡、亮度、触屏、键盘、触摸板、Wi-Fi、蓝牙、
   耳机、外放、电池、充电、NVMe、HiDPI、**USB-C 视频输出（能出画面）**。
+- **已知受限（非配置可解）**：原装 PM991a 掉 PCIe 链路 → 冷启动需重试、合盖睡觉醒 panic。
+  详见 `docs/06` 第 8–11 节与 `evidence/12`、`evidence/13`；根治需换 2242 盘。
 - **未验证**：拔 U 盘冷启动后的最终确认、关机 8 小时掉电复测、竖屏下触屏坐标、
-  内置麦克风录音、外接屏分辨率/扩展模式/DP 音频、USB-C 转 RJ45 实测、睡眠长测。
+  内置麦克风录音、外接屏分辨率/扩展模式/DP 音频、USB-C 转 RJ45 实测。
   详见 `docs/11-验证记录.md` 第 8 节。
 
 ## 九、免责声明

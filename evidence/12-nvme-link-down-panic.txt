@@ -1,0 +1,33 @@
+# 证据 12 · NVMe PCIe 链路掉线导致的 kernel panic（原始输出，已脱敏）
+
+来源：OpenCore `Misc > Debug > ApplePanic = true` 在 ESP 根目录留下的转储
+`panic-2026-12-26-052156.txt`（时间戳为 UTC，即本地 2026-12-26 13:21）。
+同一现象另有一次，见 `/Library/Logs/DiagnosticReports/Kernel-2026-12-26-191420.panic`
+（本地 2026-12-26 19:14，合盖睡眠唤醒时触发，与本文同源）。
+
+```
+panic(cpu 0 caller 0xffffff801e3f1b46): nvme: "3rd party NVMe controller. PCI link down. Delete IO submission queue. fBuiltIn=1 MODEL=SAMSUNG MZALQ512HALU-000L2 FW=AL2QFXV7 CSTS=0xffffffff US[1]=0x0 US[0]=0xdd VID=0xffff DID=0xffff CRITICAL_WARNING=0x0.\n" com.apple.IONVMeController.cpp:5713
+Panicked task 0xffffff9618ce1980: 241 threads: pid 0: kernel_task
+Backtrace (CPU 0), panicked thread: 0xffffff8c8105eb30, Frame : Return Address
+0xffffffb168bf3a70 : 0xffffff801c1cea21 mach_kernel : _handle_debugger_trap + 0x4c1
+0xffffffb168bf3ac0 : 0xffffff801c345636 mach_kernel : _kdp_i386_trap + 0x126
+0xffffffb168bf3b00 : 0xffffff801c33478c mach_kernel : _kernel_trap + 0x75c
+0xffffffb168bf3bc0 : 0xffffff801c163971 mach_kernel : _return_from_trap + 0xc1
+0xffffffb168bf3be0 : 0xffffff801c1ced17 mach_kernel : _DebuggerTrapWithState + 0x67
+0xffffffb168bf3ce0 : 0xffffff801c1ce39b mach_kernel : _panic_trap_to_debugger + 0x1fb
+0xffffffb168bf3d50 : 0xffffff801c9ce97d mach_kernel : _panic + 0x81
+0xffffffb168bf3e40 : 0xffffff801e3f1b46 com.apple.iokit.IONVMeFamily : __ZN16IONVMeController20GetNumPolledRequestsEv
+0xffffffb168bf3e70 : 0xffffff801e3f19e0 com.apple.iokit.IONVMeFamily : __ZN16IONVMeController11ThreadEntryEv + 0x380
+0xffffffb168bf3ea0 : 0xffffff801c22ddd8 mach_kernel : _thread_call_delayed_timer + 0x508
+0xffffffb168bf3ee0 : 0xffffff801c22ee28 mach_kernel : _thread_call_delayed_timer + 0x1558
+```
+
+关键三行解读：
+
+- `MODEL=SAMSUNG MZALQ512HALU-000L2`：原装三星 PM991a（`144D:A809`）
+- `CSTS=0xffffffff` / `VID=0xffff` / `DID=0xffff`：读寄存器全部返回 0xFF，
+  说明**设备已不在 PCIe 总线上**（链路掉了，不是命令超时）
+- `@IONVMeController.cpp:5713 … Delete IO submission queue`：驱动发现链路消失后主动 panic，
+  这一步无法用配置规避
+
+打印时间：`date` = Sun Dec 27 12:54:05 CST 2026
