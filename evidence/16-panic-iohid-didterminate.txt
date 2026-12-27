@@ -1,0 +1,44 @@
+# panic 原文（拔键盘 IOHIDDevice::didTerminate）与判读
+# 机器：YOGA Duet IML 2020 (82E9) / macOS 26.7.5 (25G450 / Darwin 25.6.0)
+# 来源：/Library/Logs/DiagnosticReports/Kernel-2026-12-27-*.panic 的 macOSPanicString 字段
+# 说明：只保留判定需要的字段；路径与主机名已去除
+
+## 1) 2026-12-27 18:43:55 —— 拔磁吸键盘后立刻重启
+
+panic(cpu 2 caller 0xffffff80116d5cca): Kernel trap at 0xffffff8013802640, type = 14=page fault, registers:
+CR0: 0x000000008001003b, CR2: 0x0000000000000048, CR3: 0x0000000029c64000, CR4: 0x00000000003626e0
+RAX: 0x0000000000000000, RBX: 0xffffffdd22b50e27, RCX: 0xffffffdd22b50e27, RDX: 0x0000000000000001
+RFL: 0x0000000000010246, RIP: 0xffffff8013802640, CS:  0x0000000000000008, SS:  0x0000000000000000
+Fault CR2: 0x0000000000000048, Error code: 0x0000000000000000, Fault CPU: 0x2, PL: 0, VF: 1
+0xffffffdd22b50ce0 : 0xffffff8013802640 com.apple.iokit.IOHIDFamily : __ZN11IOHIDDevice12didTerminateEP9IOServicejPb + 0x1e
+0xffffffdd22b50e90 : 0xffffff8011c9a1e9 mach_kernel : __ZN9IOService15terminateWorkerEj + 0x659
+Kernel Extensions in backtrace:
+   com.apple.iokit.IOHIDFamily(2.0)[9CBB876B-58F7-3705-908C-413FC636FF9F]@0xffffff80137f4000->0xffffff801386efff
+System shutdown begun: NO
+
+## 2) 2026-12-27 18:48:59 —— 同一签名（只是 KASLR 位移不同）
+
+panic(cpu 4 caller 0xffffff80070d5cca): Kernel trap at 0xffffff8009202640, type = 14=page fault, registers:
+CR0: 0x000000008001003b, CR2: 0x0000000000000048, ...
+Fault CR2: 0x0000000000000048, Error code: 0x0000000000000000, Fault CPU: 0x4, PL: 0, VF: 1
+0xffffffd244b1cce0 : 0xffffff8009202640 com.apple.iokit.IOHIDFamily : __ZN11IOHIDDevice12didTerminateEP9IOServicejPb + 0x1e
+0xffffffd244b1ce90 : 0xffffff800769a1e9 mach_kernel : __ZN9IOService15terminateWorkerEj + 0x659
+Kernel Extensions in backtrace:
+   com.apple.iokit.IOHIDFamily(2.0)[9CBB876B-58F7-3705-908C-413FC636FF9F]@0xffffff80091f4000->0xffffff800926efff
+System shutdown begun: NO
+
+## 3) 2026-12-27 18:26:45 —— 不是同一件事（别混）
+
+panic(cpu 4 caller 0xffffff8020eb9d6e): nvme: "3rd party NVMe controller. PCI link down.
+   Delete IO submission queue. ... MODEL=SAMSUNG MZALQ512HALU-000L2 FW=AL2QFXV7 CSTS=0xffffffff"
+→ 这是 docs/06 的 PM991a 掉 PCIe 链路，与拔键盘无关
+
+## 判读
+
+- type 14 = page fault，CR2 = 0x48 表示读地址 0x0 + 0x48；
+- RAX = 0 说明 `_reserved` 为 NULL；`+0x1e` 处正是 `mov rdi, [rax+0x48]`（字节 48 8b 78 48）；
+- 栈是 `IOService::terminateWorker` → `IOHIDDevice::didTerminate`，即"设备被移除"的清理路径；
+- 触发设备：磁吸键盘的 USB 复合设备（`Duet 7 USB Composite Device`, HAILUCK CO.,LTD）；
+- 处理：OC `Kernel → Patch` 注入 79 字节 Find/Replace（MinKernel 25.0.0 / MaxKernel 25.99.99），
+  让 `IOHIDDevice::didTerminate` 直接跳父类入口，跳过对 `_reserved` 的解引用。见 docs/17。
+- 补丁后复测：连续拔装 3 次，`DiagnosticReports` 无新增 IOHID 类 panic。

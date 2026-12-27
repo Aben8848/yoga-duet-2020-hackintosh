@@ -1,0 +1,52 @@
+# 散热 / 电池基线（macOS 26.7.5）
+# 采集：2026-12-27 20:22   只读命令，无需 root
+
+## 电池（AppleSmartBattery）
+"Voltage" = 8603
+"PermanentFailureStatus" = 0
+"MaxCapacity" = 4707
+"CurrentCapacity" = 4707
+"Voltage"=8603
+"CycleCount" = 137
+"DesignCapacity"=5338
+"CycleCount"=137
+"Voltage"=8610
+"DesignCapacity" = 5338
+"Temperature" = 2931
+"IsCharging" = No
+"ExternalConnected" = Yes
+健康度: 88.2%  （健康容量 4707/5338 mAh）
+
+## 风扇 / 温度 SMC 键探测
+可用键: (空 = 系统侧完全不可见)
+AppleACPIEC 设备数: 5
+VPC2004 设备数: 1
+IDEA2004 设备数: 1
+
+## 热压力
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+2026-12-27 20:22:52 +0800 CPU Power notify
+	CPU_Scheduler_Limit 	= 100
+	CPU_Available_CPUs 	= 8
+	CPU_Speed_Limit 	= 100
+
+## 电源策略（电池段）
+Battery Power:
+ standbydelayhigh     86400
+ lowpowermode         0
+ standbydelaylow      10800
+ standby              1
+ proximitywake        0
+ ttyskeepawake        1
+ hibernatemode        0
+ powernap             0
+ gpuswitch            2
+ hibernatefile        /var/vm/sleepimage
+ highstandbythreshold 50
+ displaysleep         2
+ sleep                1
+ tcpkeepalive         1
+ halfdim              1
+ lessbright           1
+ disksleep            10

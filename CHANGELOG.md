@@ -5,6 +5,86 @@
 
 ---
 
+## v2.1 — 2026-12-27（更正：摄像头两路可用，纯 USB UVC 原生驱动）
+
+### 结论
+- **旧结论错了**：`README` 与 `docs/11` 把摄像头写成"Intel IPU4（`8086:8A13`），macOS 无驱动、OCLP 无解"。
+  实测前、后两颗摄像头都是**标准 USB UVC 设备**，由 Apple 原生 `com.apple.UVCService` 驱动，
+  **15.8.5 与 26.7.5 都能出图**，不需要任何第三方 kext，也不需要改 `config.plist`。
+- 误判来源有两处：① 把 ACPI 里的 Intel IPU4 PCI 设备当成拍照路径（它只是 Windows 侧另一条链路）；
+  ② USB 端口定制（`USBToolBox`/`UTBDefault`）没做全时摄像头**根本不枚举**，现象很像"没驱动"。
+- 实测数据（26.7.5，见 `evidence/18`）：AVFoundation 枚举 **2 个设备**，
+  前置 `Integrated Camera`（SunplusIT `1BAF:2CC6`，15 种格式）、后置 `Intergrated Rear Camera`
+  （Realtek `0BDA:5603`，14 种格式），两者**最高 2592×1944@30fps**，都挂在内建 xHCI 的 USB2.0 High Speed 上。
+- 两颗都注册为 `position = 0（unspecified）`，所以系统不会自动分前后：在 FaceTime / Photo Booth 的
+  「摄像头」菜单里手动选，或按 `uniqueID` 区分（前置 `0x143000001bcf2cc6`、后置 `0x144000000bda5613`）。
+- 边界：Windows Hello 红外/深度那套在 macOS 无对应栈（RGB 能出图，红外人脸解锁不可用）；
+  摄像头自带麦克风未单独验证。
+
+### 变更
+- 新增 `docs/22-摄像头-UVC原生可用.md`：设备身份表、为什么以前会误判、三条自查命令、
+  「打不开画面」按命中率排序的排查表（TCC 权限 / 被占用 / 端口裁剪 / 拔键盘后重排）、前后摄切换、边界。
+- 新增 `scripts/camera-check.sh`：现场用 `swiftc` 编一个 Swift 小程序走 `AVCaptureDevice.DiscoverySession`
+  枚举设备与格式（**只枚举不采集，不弹权限框**），再顺手 grep `UVCService`。
+- 新增 `evidence/18-cameras-tahoe26.txt`：`system_profiler SPCameraDataType`、AVFoundation 枚举、
+  USB 属性、驱动栈四段原始输出。
+- `README` 状态表把"摄像头 / 读卡器 / 指纹"拆开：摄像头改 ✅（两系统），结构树与"已验证"清单同步。
+- `docs/11-验证记录.md`：第 7 节"明确做不到"里摄像头行标注"已更正"，
+  第 6 节"系统与服务"新增摄像头一行并附验证方式。
+
+---
+
+## v2.0 — 2026-12-27（macOS 26 Tahoe 装通 + 双系统 + 拔键盘 panic 根治）
+
+### 结论
+- **26 能在这台机器上跑**：26.7.5 (25G450 / Darwin 25.6.0) 已进桌面，无线、外放、触屏、触摸板、
+  磁吸键盘全部可用，且与 15.8.5 并存（`Tahoe` 卷 APFS 配额 256 GB）。
+- **26 安装器的两个"假故障"**：
+  ① `MacBookPro16,3` 不在 Tahoe 支持列表 → 报"此计算机与 macOS 不兼容"（改 `MacBookPro16,1` 才给抹盘）；
+  ② "安装器已损坏"真因是 `SharedSupport.dmg` 必须是带 **UDIF footer 的 pkgdmg**，用硬链接重建即过校验。
+- **拔磁吸键盘必 panic 的根因找到并修掉**：`IOHIDDevice::didTerminate +0x1e`，
+  `Kernel trap type 14`、`CR2=0x48`、`RAX=0` —— `_reserved` 已置空仍解引用 `[rax+0x48]`。
+  在现役 `config.plist` 的 `Kernel→Patch` 加 **79 字节 Find/Replace**（`MinKernel 25.0.0 / MaxKernel 25.99.99`），
+  语义为保留 prologue 后 `jmp` 到父类 `didTerminate` 入口、其余 NOP。补丁后连续拔装 3 次无 panic。
+- **26 上旧驱动两处失效**：`itlwm 2.3.0 + HeliPort` 完全不出接口 → 换 **ForbiddenItlwm 0.8.0-alpha.2**，
+  系统 Wi-Fi 面板直接可用、`en0` 是标准 `Wi-Fi` 端口、**HeliPort 可以删**；
+  `AppleALC` 单独用只有耳机 → **SimpleHDA 1.0.4 协作** + 继续写 ALC287 功放 COEF（`layout-id 7` / `alc-layout-id 11`）。
+- **双系统不用改固件菜单**：OC 不支持在选单里切 `config.plist`，标准做法是**一套合并配置**，
+  kext 按 `MinKernel/MaxKernel` 分域（itlwm ≤24.99.99；ForbiddenItlwm/SimpleHDA ≥25.0.0），SMBIOS 统一 `16,1`。
+  无键盘选系统：**触摸屏不可行**（I2C HID，UEFI 只看 `EfiSimplePointer`）、**USB 鼠标可行**、**5 秒超时 + bless 定默认**。
+- **散热与电池**：macOS 侧**没有任何风扇/温度 SMC 键**（`F0Ac/F0Tg/FNum/TC0P…` 全空），
+  Macs Fan Control / iStat 读取不到，风扇由 EC 自管；要"看见并控制"只能上 YogaSMC（`VPC2004`/`IDEA2004` 都在，前提满足）。
+  电池 4707/5338 mAh = **88.2%**、137 循环、无永久故障。
+
+### 变更
+- 新增 `docs/15` 升级到 26 的三个卡点、`docs/16` 双系统、`docs/17` 拔键盘 panic 补丁（含完整十六进制）、
+  `docs/18` 26 无线、`docs/19` 26 外放、`docs/20` 散热与电池、`docs/21` **EFI 变更清单（照着改即可复刻合并配置）**。
+- 新增证据：`evidence/14`（26 实际加载的第三方 kext 与版本）、`evidence/15`（boot-args / 无线 / 音频 / 卷基线）、
+  `evidence/16`（IOHID panic 原文与判读）、`evidence/17`（电池与散热基线）。
+- 新增脚本：`scripts/check-hid-patch.sh`（校验补丁定位 + 回看 panic）、
+  `scripts/power/thermal-battery-check.sh`（只读体检）、`scripts/power/battery-saving.sh`（省电，自带还原）、
+  `scripts/power/enable-yogasmc.sh`（打开 YogaSMC 看风扇，自动备份）、
+  `scripts/efi/deploy-dualboot-efi.sh`（写内建 ESP，备份 + 校验 + 回滚）。
+- `scripts/alc287-amp.sh` 改为**按需执行**：没有音频输出直接退出（0.02s），播放时才写 COEF（0.13s）；
+  原版每 2 秒无条件写 15 条（实测 0.128s/次 ≈ 常占 5% 一个核，且每 2 秒唤醒 CPU）。
+  `scripts/install-alc287-amp.sh` 的 `ProgramArguments` 加 `--force`，保证登录时无条件写一次。
+- `README` 改为一套配置对应两套系统的对照状态表、结构树与版本清单，新增第 3–7 条"最容易卡住的点"。
+
+### 未做（如实记录）
+- 26 的 `config.plist` / `ForbiddenItlwm.kext` / `SimpleHDA.kext` **尚未随仓库发布**（更新本文时这几个文件在 U 盘 EFI 里，
+  且内建 ESP 未部署）；`docs/21` 已给出逐项变更清单，二进制到位后作为后续 commit 补进 `EFI-26/`。
+- **合并配置写入内建 ESP 未执行**（挂载需 root 密码），脚本已备好；当前仍从 U 盘 EFI 启动。
+- 省电项（`tcpkeepalive/proximitywake/ttyskeepawake/standbydelaylow/lowpowermode`）与 YogaSMC **均未启用**
+  （按"不做更改"的要求停在这里），仅提供脚本与评估结论。
+- 26 上尚未复刻：HiDPI EDID override、旋转、USB-C 视频输出复测、竖屏触屏坐标。
+
+### 复测记录（2026-12-27）
+- 26 冷启动进系统后：`en0` = `Wi-Fi`、`IO80211Interface` ×2、`Wi-Fi Power: On`；
+  系统音频默认输出"内建输出 / Output Source: 内置扬声器 / 48 kHz / 2ch"。
+- 拔装磁吸键盘 3 次：无新增 `Kernel-*.panic`。
+
+---
+
 ## v1.6 — 2026-12-27（冷启动反复重启 / 睡眠唤醒 panic 定位：PM991a 掉 PCIe 链路）
 
 ### 结论

@@ -1,0 +1,63 @@
+# 摄像头实测（macOS 26.7.5 / Darwin 25.6.0）
+# 采集：2026-12-27 20:32   机型伪装：MacBookPro16,1
+
+## 1) system_profiler SPCameraDataType
+Camera:
+
+    Intergrated Rear Camera:
+
+      Model ID: UVC Camera VendorID_3034 ProductID_22035
+      Unique ID: 0x144000000bda5613
+
+    Integrated Camera:
+
+      Model ID: UVC Camera VendorID_7119 ProductID_11462
+      Unique ID: 0x143000001bcf2cc6
+
+
+## 2) AVFoundation 枚举（Swift 小程序，不申请权限、只读枚举）
+源码要点：AVCaptureDevice.DiscoverySession(deviceTypes:[.builtInWideAngleCamera,.external],
+                                          mediaType:.video, position:.unspecified)
+设备数：2
+=== Intergrated Rear Camera
+  uniqueID : 0x144000000bda5613
+  modelID  : UVC Camera VendorID_3034 ProductID_22035
+  position : 0   (1=后置,2=前置)
+  formats  : 14
+  最高分辨率: 2592x1944
+    - 320x240 @ 30fps
+    - 320x240 @ 30fps
+    - 640x480 @ 30fps
+    - 640x480 @ 30fps
+=== Integrated Camera
+  uniqueID : 0x143000001bcf2cc6
+  modelID  : UVC Camera VendorID_7119 ProductID_11462
+  position : 0   (1=后置,2=前置)
+  formats  : 15
+  最高分辨率: 2592x1944
+    - 320x180 @ 30fps
+    - 320x180 @ 30fps
+    - 320x240 @ 30fps
+    - 320x240 @ 30fps
+
+## 3) USB 侧属性（两路都挂在内建 xHCI 上，USB2.0 High Speed）
+|     "USB Product Name" = "Intergrated Rear Camera"
+|     "Device Speed" = 2
+|     "idVendor" = 3034
+|       "idVendor" = 3034
+| |   "Device Speed" = 2
+|   |   "Device Speed" = 2
+"USB Product Name" = "Integrated RGB Camera"
+"Device Speed" = 2
+"idVendor" = 7119
+
+## 4) 驱动栈（无第三方 kext，纯 Apple 原生 UVC）
+   38   21 0xffffff8002df1000 0x73bb0    0x73bb0    com.apple.iokit.IOUSBHostFamily (1.2)
+  116    0 0xffffff8002fab000 0x69ce     0x69ce     com.apple.driver.usb.IOUSBHostHIDDevice (1.2)
+  181    0 0xffffff7f95c0d000 0xad4      0xad4      com.apple.UVCService (1)
+
+## 结论
+#  · 两路都是标准 USB UVC 摄像头（前置 SunplusIT / 后置 Realtek），macOS 原生 com.apple.UVCService 直接可用
+#  · 不需要任何第三方 kext，也不需要改 config.plist
+#  · AVFoundation 报出各 14/15 种格式，最高 2592x1944@30fps
+#  · 旧版文档把摄像头写成“Intel IPU4 无驱动”是错的：IPU4 那台 PCI 设备与拍照路径无关，拍照走的是 USB UVC

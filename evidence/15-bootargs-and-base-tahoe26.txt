@@ -1,0 +1,65 @@
+# macOS 26 的引导与配置基线（脱敏）
+# 采集：2026-12-27 20:22
+
+## 系统
+ProductName:		macOS
+ProductVersion:		26.7.5
+BuildVersion:		25G450
+Darwin: 25.6.0
+hw.model（伪装）: MacBookPro16,1
+CPU: Intel(R) Core(TM) i5-10210U CPU @ 1.60GHz
+
+## boot-args
+boot-args	-v debug=0x100 keepsyms=1 -igfxblt alcverbs=1 -ibtcompatbeta revpatch=sbvmm -alcbeta -itlawdloff itlwm_he=1
+
+## 无线接口（ForbiddenItlwm 生效的表现）
+Hardware Port: USB 10/100/1000 LAN
+  Device: en1
+Hardware Port: Wi-Fi
+  Device: en0
+IO80211Interface 计数: 2
+Wi-Fi Power (en0): On
+
+## 音频（外放生效的表现）
+Audio:
+
+    Devices:
+
+        内建输出:
+
+          Default Output Device: Yes
+          Default System Output Device: Yes
+          Manufacturer: Apple Inc.
+          Output Channels: 2
+          Current SampleRate: 48000
+          Transport: Built-in
+          Output Source: 内置扬声器
+
+功放守护: 运行中（LaunchAgent 退出码 0；标签含用户名，已隐去）
+
+## 磁盘/卷（Tahoe 配额 256GB）
+/dev/disk1 (synthesized):
+   #:                       TYPE NAME                    SIZE       IDENTIFIER
+   0:      APFS Container Scheme -                      +511.9 GB   disk1
+                                 Physical Store disk0s2
+   1:                APFS Volume mac - 数据              53.7 GB    disk1s1
+   2:                APFS Volume Preboot                 5.8 GB     disk1s2
+   3:                APFS Volume Recovery                2.8 GB     disk1s3
+   4:                APFS Volume mac                     11.3 GB    disk1s4
+   5:                APFS Volume VM                      1.1 MB     disk1s6
+   6:                APFS Volume Tahoe - Data            15.6 GB    disk1s7
+   7:                APFS Volume Tahoe                   12.6 GB    disk1s8
+   8:              APFS Snapshot com.apple.os.update-... 12.6 GB    disk1s8s1
+
+|   Name:                      mac - 数据 (Case-insensitive)
+|   Capacity Consumed:         53747527680 B (53.7 GB)
+|   Capacity Consumed:         5830942720 B (5.8 GB)
+|   Capacity Consumed:         2807836672 B (2.8 GB)
+|   Name:                      mac (Case-insensitive)
+|   Capacity Consumed:         11251191808 B (11.3 GB)
+|   Capacity Consumed:         1069056 B (1.1 MB)
+|   Name:                      Tahoe - Data (Case-insensitive)
+|   Capacity Consumed:         15584063488 B (15.6 GB)
+|   Capacity Quota:            256000000000 B (256.0 GB) (6.1% reached)
+Name:                      Tahoe (Case-insensitive)
+Capacity Consumed:         12635770880 B (12.6 GB)

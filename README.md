@@ -1,80 +1,59 @@
-# Lenovo YOGA Duet 2020 (82E9) · macOS Sequoia 15.8.5 黑苹果完整存档
+# Lenovo YOGA Duet 2020 (82E9) · 黑苹果存档（macOS 15.8.5 + 26 Tahoe 双系统）
 
 > 联想 **YOGA Duet IML 2020（82E9 / i5-10210U / 16GB / 三星 PM991a / 2160×1350 触屏）**
-> 在 **macOS 15.8.5 (24H350)** 下的 OpenCore 配置、驱动取舍、踩坑过程与全部可复现脚本。
+> 上的 OpenCore 配置、驱动取舍、踩坑过程与可复现脚本。
 >
-> 两台同型号实机跑通。本仓库是第二台的最终可用状态：
-> **触摸屏、磁吸键盘、触摸板、Wi-Fi、蓝牙、耳机、内置扬声器（外放）、亮度、电池、关机断电全部可用**，
-> 屏幕已开 HiDPI 缩放，**左侧 Type-C 可外接显示器（DP Alt Mode）**，开机不依赖 U 盘。
+> 本仓库现在覆盖**两套系统并存**：
+> **15.8.5 (24H350)** 是长期可用、几乎全功能的存档；
+> **26.7.5 (25G450 / Darwin 25.6.0)** 是 2026-12 新装通的 Tahoe ——
+> 无线、外放、触屏、触摸板、磁吸键盘全部可用，**拔键盘不再 panic**。
+>
+> 一套 EFI 带两个系统（kext 按内核版本分域），开机可用 USB 鼠标选系统、5 秒超时自动进默认。
 
 ---
 
 ```bash
-git clone git@github.com:Aben8848/yoga-duet-2020-hackintosh.git   # 或 https://github.com/Aben8848/yoga-duet-2020-hackintosh.git
+git clone https://github.com/Aben8848/yoga-duet-2020-hackintosh.git
 ```
 
-> 仓库同步更新于 <https://github.com/Aben8848/yoga-duet-2020-hackintosh>。三码已置占位值，克隆后按「五、快速开始」第 1 步换成你自己的。
+> 仓库同步更新于 <https://github.com/Aben8848/yoga-duet-2020-hackintosh>。三码已置占位值，克隆后按「五、快速开始」换成你自己的。
 
 ---
 
 ## 一、当前状态（实机实测，非"理论上"）
 
-| 部件 | 状态 | 说明 |
-|---|---|---|
-| 核显 UHD 620 | ✅ | `8086:9B41` → spoof `0x3e9b`；Metal 3，VRAM 1536MB |
-| 亮度调节 | ✅ | BrightnessKeys + `-igfxblt`，快捷键与滑块都可用 |
-| 触摸屏 | ✅ | Wacom `WACF2200`（I2C0），单指/多指手势正常 |
-| 磁吸键盘 | ✅ | Pogo Pin → PS2 通道 |
-| 触摸板 | ✅ | VoodooPS2 + VoodooInput，手势正常 |
-| Wi-Fi | ✅ | Intel AX201 + itlwm 2.3.0 + HeliPort |
-| 蓝牙 | ✅ | IntelBluetoothFirmware 2.5.0；蓝牙鼠标/音箱可用 |
-| 耳机输出 | ✅ | AppleALC 1.9.8，`layout-id = 11`，自动切换 |
-| **内置扬声器（外放）** | ✅ | **ALC287 功放 COEF 补丁 + 常驻守护**，见 `docs/05` |
-| 电池 / 充电 | ✅ | SMCBatteryManager；137 循环，容量 ≈88% |
-| 关机彻底断电 | ⚠️ | `FixShutdown=true` 已设；**8 小时静置复测待做** |
-| **冷启动（关机后再开）** | ⚠️ **受限** | 要试 3–6 次才进系统，根因是原装 PM991a 掉 PCIe 链路，非配置问题，见 `docs/06` 第 8–11 节 |
-| 睡眠 | ⚠️ **受限** | 合盖睡觉醒会 panic（同一根因）。已关 `PowerTimeoutKernelPanic`、`standby/autopoweroff/powernap=0`；日常建议拔坞后关机 |
-| HiDPI 缩放 | ✅ | 起用 960×600（背板 1920×1200）；也可回 1600×1000，`docs/09` |
-| **USB-C 视频输出** | ✅ | 左侧两个全功能口支持 DP Alt Mode，实机可出画面；核显已暴露 2 个 DP connector，`docs/13` |
-| 有线网（USB-C 转 RJ45） | ⚠️ | RTL8156B 免驱（`cdc.ncm`）路线明确，未插过实测，`docs/14` |
-| 手动旋转（横/竖） | ⚠️ | `0→90` **需重启生效**，`90→0` 即时；无自动旋转 |
-| 摄像头 / 读卡器 / 指纹 | ❌ | 无 macOS 驱动 |
-| 隔空投送 / 接力 | ❌ | itlwm 不支持 AWDL（替代方案见 `docs/14`） |
+| 部件 | 15.8.5 | 26.7.5 Tahoe | 说明 |
+|---|---|---|---|
+| 核显 UHD 620 | ✅ | ✅ | `8086:9B41` → spoof `0x3e9b`；Metal 3，VRAM 1536MB |
+| 亮度调节 | ✅ | ✅ | BrightnessKeys + `-igfxblt` |
+| 触摸屏 | ✅ | ✅ | Wacom `WACF2200`（I2C0），手势正常 |
+| 磁吸键盘 | ✅ | ✅ | Pogo Pin → USB 复合设备 → PS2/HID 通道 |
+| 触摸板 | ✅ | ✅ | VoodooPS2 + VoodooInput |
+| **拔掉键盘** | 正常 | ✅（**打了补丁**） | 26 上原本必 panic，见 `docs/17` |
+| Wi-Fi | ✅ itlwm 2.3.0 + HeliPort | ✅ **ForbiddenItlwm 0.8.0（原生 Wi-Fi 接口）** | 见 `docs/18` |
+| 蓝牙 | ✅ | ✅ | IntelBluetoothFirmware 2.5.0 |
+| 耳机输出 | ✅ | ✅ | AppleALC 1.9.8，自动切换 |
+| **内置扬声器（外放）** | ✅ COEF 守护 | ✅ **SimpleHDA 1.0.4 + AppleALC 协作 + 按需 COEF** | 见 `docs/19` |
+| 电池 / 充电 | ✅ | ✅ | 137 循环，健康 88.2% |
+| 睡眠 | ⚠️ 受限 | ⚠️ 受限 | PM991a 掉 PCIe 链路（`docs/06`），与系统版本无关 |
+| 冷启动（关机再开） | ⚠️ 要试几次 | ⚠️ 同上 | 同一根因，配置层无解 |
+| HiDPI 缩放 | ✅ 960×600 | 待复刻 | 26 上还没做 EDID override |
+| USB-C 视频输出 | ✅ | 待复刻 | 核显已暴露 2 个 DP connector（`docs/13`） |
+| **摄像头（前 / 后）** | ✅ | ✅ | **两路都是 USB UVC，原生驱动**（`com.apple.UVCService`）；AVFoundation 枚举 2 设备，最高 2592×1944@30，见 `docs/22` |
+| 读卡器 / 指纹 | ❌ | ❌ | 无 macOS 驱动 |
+| 隔空投送 / 接力 | ❌ | ❌ | itlwm 系无 AWDL（`docs/14`） |
 
-> 逐项验证方式与"未验证清单"见 **`docs/11-验证记录.md`**。
+> 逐项验证方式与"未验证清单"见 **`docs/11-验证记录.md`**；26 的实测基线见 **`evidence/14`–`evidence/17`**。
 
-## 二、截图
-
-显示器：已识别内屏并给出分辨率列表（原生 2160×1350）。
+## 二、截图（15.8.5 时代，26 截图待补）
 
 ![显示器](screenshots/01-display.png)
-
-声音：默认输出为 `内置扬声器`（Internal Speakers），48kHz / 2ch —— 外放真的在工作。
-
 ![声音](screenshots/02-sound-output.png)
-
-蓝牙：AX201 正常驱动，已配对鼠标与耳机。
-
 ![蓝牙](screenshots/03-bluetooth.png)
-
-触控板：VoodooPS2 + VoodooInput，手势齐全。
-
 ![触控板](screenshots/04-trackpad.png)
-
-外放守护进程在跑，`alc-verb` 可读写 vendor 节点 `0x20` 的 COEF：
-
 ![终端-音频](screenshots/05-terminal-audio.png)
-
-23 个第三方 kext 全部加载：
-
 ![终端-kext](screenshots/06-terminal-kexts.png)
-
-HiDPI 生效状态（`Resolution 960x600 / Scaling on`，`UI Looks like 960x600`）：
-
 ![终端-显示](screenshots/07-terminal-display.png)
-
-电池与电源策略：
-
 ![终端-电源](screenshots/08-terminal-power.png)
 
 ## 三、硬件基线
@@ -87,12 +66,15 @@ HiDPI 生效状态（`Resolution 960x600 / Scaling on`，`UI Looks like 960x600`
 | 内存 | 16GB LPDDR4x 板载 | — |
 | 屏幕 | 13" 2160×1350（16:10），CSOT `LEN8290` | EDID `0x0e6f:0x1301` |
 | 核显 | Intel UHD Graphics（Comet Lake GT2） | `8086:9B41` → `0x3e9b` |
-| 无线 + 蓝牙 | Intel AX201 | `8086:02F0` / `8087:0026` |
+| 无线 + 蓝牙 | Intel AX201（CNVio2） | `8086:02F0` / `8087:0026` |
 | 声卡 | Realtek ALC287 | `10EC:0287` |
 | 硬盘 | Samsung PM991a `MZALQ512HALU-000L2`（M.2 2242） | `144D:A809` |
 | 触屏 | Wacom `WACF2200`，挂 I2C0 | `PNP0C50` |
 | GPIO | Intel Cannon Lake-LP | `INT34BB` |
 | USB | Comet Lake-U xHCI | `8086:02ED` |
+
+**机型伪装**：15.8.5 用 `MacBookPro16,3`；26 用 `MacBookPro16,1`（`Mac-E1008331FDC96864`）。
+做双系统合并配置时统一用 `16,1`（两系统都支持），三码不变。
 
 ## 四、仓库结构
 
@@ -100,159 +82,178 @@ HiDPI 生效状态（`Resolution 960x600 / Scaling on`，`UI Looks like 960x600`
 .
 ├── README.md
 ├── CHANGELOG.md
-├── LICENSE                        # MIT（文档与脚本）；第三方 kext 归原作者
-├── EFI/                           # 可直接使用的 OpenCore（config 已脱敏）
+├── 发布说明.md                     # 怎么推到 GitHub（含 PAT 用法）
+├── EFI/                            # ★ 15.8.5 的完整可启动 EFI（含二进制）
 │   ├── BOOT/BOOTx64.efi
 │   └── OC/{ACPI,Drivers,Kexts,Resources,Tools,config.plist,OpenCore.efi}
 ├── docs/
 │   ├── 01-硬件与BIOS.md
-│   ├── 02-安装与引导.md            # 含"不依赖 U 盘"落地方法
-│   ├── 03-触屏与输入.md            # VoodooI2C / VoodooInput 冲突
+│   ├── 02-安装与引导.md
+│   ├── 03-触屏与输入.md
 │   ├── 04-无线与蓝牙.md
-│   ├── 05-声卡与外放.md            # ★ ALC287 功放 COEF（本仓库核心）
-│   ├── 06-三星PM991a.md            # ★ 75 秒超时、kalloc panic、PCIe 链路掉线、换盘清单
+│   ├── 05-声卡与外放.md            # ★ ALC287 功放 COEF（15.8.5）
+│   ├── 06-三星PM991a.md            # ★ 掉 PCIe 链路：两套系统共同的硬伤
 │   ├── 07-电源与关机掉电.md
 │   ├── 08-故障排查.md
-│   ├── 09-显示-HiDPI与旋转.md      # ★ EDID override、旋转半即时
+│   ├── 09-显示-HiDPI与旋转.md
 │   ├── 10-性能与功耗.md
 │   ├── 11-验证记录.md
-│   ├── 12-复刻检查清单.md          # 照着打勾即可复刻
-│   ├── 13-外接显示与TypeC视频输出.md  # ★ 哪些口能出画面、connector 证据、排查顺序
-│   └── 14-WiFi替代方案.md          # ★ itlwm 边界、换卡可行性、有线/手机共享路线
-├── screenshots/                   # 本机实拍（见上）
-├── evidence/                      # 命令原始输出（已脱敏）
+│   ├── 12-复刻检查清单.md
+│   ├── 13-外接显示与TypeC视频输出.md
+│   ├── 14-WiFi替代方案.md
+│   ├── 15-升级到macOS26-Tahoe.md   # ★ 26 装机三个卡点（机型不兼容 / 安装器已损坏 / 驱动失效）
+│   ├── 16-双系统引导-15.8与26共存.md  # ★ 一套 EFI 两套系统、无键盘怎么选系统
+│   ├── 17-拔键盘panic-IOHIDFamily补丁.md  # ★ 79 字节补丁，26 必须打
+│   ├── 18-Tahoe-无线-ForbiddenItlwm.md
+│   ├── 19-Tahoe-外放-SimpleHDA与ALC287.md
+│   ├── 20-散热与电池优化.md         # ★ 风扇在 macOS 侧不可见的实测与 YogaSMC 路径
+│   ├── 21-EFI变更清单-15.8到26.md   # ★ 照着改就能得到 26 合并配置
+│   └── 22-摄像头-UVC原生可用.md    # ★ 更正旧结论：前/后摄都是 UVC，原生可用
+├── screenshots/
+├── evidence/
+│   ├── 01–13 …                     # 15.8.5 时代的命令原始输出
+│   ├── 14-kexts-tahoe26.txt        # 26 实际加载的第三方 kext（含版本）
+│   ├── 15-bootargs-and-base-tahoe26.txt
+│   ├── 16-panic-iohid-didterminate.txt
+│   ├── 17-power-battery-tahoe26.txt
+│   └── 18-cameras-tahoe26.txt      # 两路 UVC 的枚举与格式
 ├── scripts/
-│   ├── alc287-amp.sh              # 写功放 COEF
-│   ├── install-alc287-amp.sh      # 装成 LaunchAgent（每 2 秒重写）
-│   ├── hidpi/
-│   │   ├── DisplayProductID-1301.plist
-│   │   └── install-hidpi-override.sh
-│   ├── rotate/
-│   │   ├── mode.sh                # 4 档分辨率切换
-│   │   ├── reset-display.sh       # 黑屏时盲操作救回
-│   │   └── install-rotate-tools.sh
-│   └── power/
-│       └── battery-watch.sh       # 判定“插着电却在掉电”（只信 mAh 走势）
+│   ├── alc287-amp.sh               # 写功放 COEF（按需版：没在播就退出）
+│   ├── install-alc287-amp.sh       # 装成 LaunchAgent（RunAtLoad --force + 每 2 秒按需）
+│   ├── check-hid-patch.sh          # 校验 IOHIDFamily 补丁定位 + 回看 panic
+│   ├── camera-check.sh             # 枚举摄像头（AVFoundation，只读，不弹权限）
+│   ├── hidpi/ rotate/              # 15.8.5 时代的显示相关脚本
+│   ├── power/
+│   │   ├── battery-watch.sh        # 判定"插着电却在掉电"
+│   │   ├── thermal-battery-check.sh # 只读体检（风扇/温度/电池/唤醒源）
+│   │   ├── battery-saving.sh       # 省电设置（需 root，自带还原）
+│   │   └── enable-yogasmc.sh       # 打开 YogaSMC 看风扇（改 EFI，自备份）
+│   └── efi/
+│       └── deploy-dualboot-efi.sh  # 把合并 EFI 写入内建 ESP（备份 + 校验 + 回滚）
 └── tools/
-    ├── alc-verb                   # AppleALC 寄存器读写
-    └── displayplacer              # v1.4.0（Intel）
+    ├── alc-verb
+    └── displayplacer
 ```
 
-## 五、快速开始（5 步）
+> 26 的 EFI 二进制（`config.plist` + `ForbiddenItlwm.kext` + `SimpleHDA.kext`）**尚未发布**，
+> 原因与补齐方式见 `docs/21` 第四节；在那之前，用 `docs/21` 的变更清单改 `EFI/` 即可复刻。
 
-1. **换三码**：`EFI/OC/config.plist` 里的 `SystemSerialNumber / MLB / SystemUUID / ROM`
-   已替换为占位值，`SystemProductName` 保持 `MacBookPro16,3`。
-   用 [GenSMBIOS](https://github.com/corpnewt/GenSMBIOS) 生成自己的，**不要抄别人的三码**。
-2. **写 U 盘 / 写 ESP**：`EFI/` 整个目录放进 EFI 分区（FAT32）。
-3. **BIOS**：关 Secure Boot、关 **Always On USB**、NVMe=AHCi、关 Fast Boot。
-4. **首次进系统后跑一次外放补丁**：
-   ```bash
-   sudo bash scripts/install-alc287-amp.sh
-   ```
-   （不跑这一步，耳机有声、外放没声，见 `docs/05`）
-5. **想要字大且锐利**：
-   ```bash
-   sudo bash scripts/hidpi/install-hidpi-override.sh
-   ~/Library/Scripts/rotate/mode.sh 1
-   ```
+## 五、快速开始
 
-完整流程照 **`docs/12-复刻检查清单.md`** 打勾即可。
+### 只想要 15.8.5（最省事）
 
-## 六、六个最容易卡住的点（本仓库的核心价值）
+1. **换三码**：`EFI/OC/config.plist` 的 `SystemSerialNumber / MLB / SystemUUID / ROM` 用
+   [GenSMBIOS](https://github.com/corpnewt/GenSMBIOS) 生成自己的（别抄别人的）；
+2. **写 U 盘 / 写 ESP**：`EFI/` 整个放进 EFI 分区（FAT32）；
+3. **BIOS**：关 Secure Boot、关 Always On USB、NVMe=AHCi、关 Fast Boot；
+4. **装完跑一次外放补丁**：`sudo bash scripts/install-alc287-amp.sh`；
+5. 想要字大且锐利：`sudo bash scripts/hidpi/install-hidpi-override.sh` 然后 `~/Library/Scripts/rotate/mode.sh 1`。
 
-### 1. 外放没声音 ≠ 驱动没装好
+### 想上 26 Tahoe / 做双系统
 
-ALC287 的扬声器功放**不在标准 pin/verb 体系里**，挂在 vendor 节点 `0x20` 的
-**COEF 间接寄存器**上，默认关闭；而且**每次音频流重建（换歌/切 App/唤醒）都会被复位**。
-表现为：耳机有声、蓝牙有声，扬声器设备在但完全没声；`0x17` pin 已使能、DAC 在推流。
-解法：`alc-verb` 写一组 COEF，并用 LaunchAgent **常驻重写**（每 2 秒，CPU 占用 0%）。
-→ `docs/05-声卡与外放.md`
+1. 先读 `docs/15`（三个卡点）→ `docs/21`（改哪些东西）→ `docs/16`（怎么选系统）；
+2. 机型改 `MacBookPro16,1`，**再**抹盘装 26；
+3. 装完按 `docs/18` 换无线、按 `docs/19` 修外放；
+4. 加 `docs/17` 的 79 字节补丁（否则一拔键盘就重启）；
+5. 合并配置写内建 ESP：`sudo bash scripts/efi/deploy-dualboot-efi.sh <合并EFI目录>`。
 
-### 2. 三星 PM991a 会 75 秒写超时 + kalloc panic，且会掉 PCIe 链路
+完整流程照 **`docs/12-复刻检查清单.md`** 打勾。
 
-原厂 PM991a 被 macOS NVMe 驱动误判，必须用 `PC711ProbeForce`（`IOProbeScore=100000`）
-抢在 `AppleNVMe` 之前接管，并 `SetApfsTrimTimeout=0`。否则：抹盘卡死、安装到一半 panic。
+## 六、最容易卡住的点（本仓库的核心价值）
 
-更麻烦的是**链路掉线**：合盖睡觉醒 panic、关机后冷启动要试好几次，
-panic 里 `CSTS=0xffffffff / VID=0xffff` 说明设备已从总线消失——这条**配置层无解**。
-Dortania 把 PM981/PM991 明确列为 NOT supported，根治只能换 2242 盘。
-→ `docs/06-三星PM991a.md`（第 8–11 节含证据与换盘清单）
+### 1. 26 安装器：先"不兼容"，再"已损坏"
 
-### 3. 触屏一开，键盘就死 = VoodooInput 重复注入
+`MacBookPro16,3` 不在 Tahoe 支持列表 → 报"此计算机与 macOS 不兼容"，连抹盘界面都进不去；
+改成 `MacBookPro16,1` 后遭遇"安装器已损坏"，真因是 `SharedSupport.dmg` **必须是带 UDIF footer 的 pkgdmg**。
+→ `docs/15`
 
-`VoodooI2C` 与 `VoodooPS2Controller` 各内嵌一份 `VoodooInput`，同时加载会互相打架。
-正确做法：**只保留一份独立 VoodooInput**，`VoodooI2CHID` 排在 PS2 四件套之后，
-不要加 `-vi2c-force-polling`。
-→ `docs/03-触屏与输入.md`
+### 2. 26 上拔磁吸键盘必 panic（已修）
 
-### 4. 内屏没有缩放档 & 旋转"半即时"
+`Kernel trap type 14`，`CR2=0x48`，RIP 落在 `IOHIDDevice::didTerminate +0x1e` —— `_reserved` 已被置空仍去解引用。
+解法是 OC `Kernel→Patch` 注入 79 字节 Find/Replace，跳到父类入口。
+→ `docs/17`（含完整十六进制、定位校验脚本 `scripts/check-hid-patch.sh`）
 
-macOS 不认识这块定制面板，只给原生死分辨率；需要自己写 **EDID override**
-（`DisplayVendorID-e6f/DisplayProductID-1301.plist`）才有 HiDPI 档。
-1080×675（背板恰好等于原生 2160×1350）会被核显拒绝，实测最稳的是 **960×600 HiDPI**。
-旋转：`0→90` 命令不报成功、画面也不动，**重启后才以竖屏起来**；`90→0` 即时。
-无加速度计驱动 → 自动旋转做不到。
-→ `docs/09-显示-HiDPI与旋转.md`
+### 3. 26 上 itlwm 2.3.0 直接失效
 
-### 5. Wi-Fi 能用 ≠ 有隔空投送（而且这台机器换不了博通卡）
+不出接口、HeliPort 也连不上。换 `ForbiddenItlwm 0.8.0-alpha.2`（Tahoe 构建）后**系统 Wi-Fi 面板直接可用**，
+`en0` 变成标准 `Wi-Fi` 端口，**不再需要 HeliPort**。
+→ `docs/18`
 
-itlwm 走的是 `IOEthernet` 而不是 `IO80211`：上网没问题，但**系统 Wi-Fi 面板显示"关闭"、必须用 HeliPort**，
-且没有 AWDL → 隔空投送 / 接力 / 个人热点都不可用。
-想"换张博通卡解决"在这台机器上**行不通**：AX201 是 CNVio2 通道，博通卡走 PCIe，协议与针脚都不兼容，插上不认。
-现实路线：换 `AirportItlwm` 社区版（可回退）、或干脆用 **USB-C 转 RJ45（RTL8156B 免驱）** 当稳定网络。
-→ `docs/14-WiFi替代方案.md`
+### 4. 26 上外放没声 ≠ 驱动没装好
 
-### 6. Type-C 是真的能出画面，别买错转接头
+`AppleALC` 单独用只有耳机。需要 `SimpleHDA 1.0.4` 补上功放使能 + 继续写 COEF；
+并把"每 2 秒无条件写 15 条"改成"只在实际播放时写"（0.128s → 0.02s/次）。
+→ `docs/19`
 
-左侧两个全功能口支持 DP Alt Mode（规格 4K@60Hz），核显 framebuffer 里已经暴露两个 DP connector（port 5/6）；
-右侧那个口只传数据，永远出不了画面。转接设备必须写"支持 DP Alt Mode"，DisplayLink 方案不算。
-→ `docs/13-外接显示与TypeC视频输出.md`
+### 5. 双系统：一套 EFI 带两套系统
+
+OpenCore **不能**在选单里切 `config.plist`。做法是 kext 按 `MinKernel/MaxKernel` 分域
+（itlwm ≤24.99.99、ForbiddenItlwm/SimpleHDA ≥25.0.0），SMBIOS 统一 16,1。
+无键盘选系统：**触摸屏在 UEFI 阶段不可用**（只有 I2C HID，固件不认），**USB 鼠标可以**，
+再加 **5 秒超时 + `bless --setBoot`** 定默认。
+→ `docs/16`
+
+### 6. 风扇：macOS 侧根本看不见
+
+`F0Ac/F0Tg/FNum/TC0P…` 全部为空，Macs Fan Control / iStat 装了也读不到；风扇由 EC 自管。
+想"看见并控制"只能上 YogaSMC（本机 `VPC2004` / `IDEA2004` 都在，前提满足）。
+→ `docs/20`
+
+### 7. 三星 PM991a 会 75 秒写超时 + 掉 PCIe 链路
+
+`PC711ProbeForce` 必须抢在 `AppleNVMe` 前接管；链路掉线（冷启动重试、合盖睡觉醒 panic）**配置层无解**。
+26 上这个自制 kext 未被加载（NVMe 由 Apple 原生驱动接管），但 26 当天仍出现过一次 link down panic —— 治本仍是换 2242 盘。
+→ `docs/06`、`docs/21`
 
 ## 七、版本清单
 
-| 组件 | 版本 |
-|---|---|
-| macOS | 15.8.5 (24H350)，Darwin 24.6.0 |
-| OpenCore | 1.0.x（`LauncherOption=Full`） |
-| Lilu | 1.7.3 |
-| VirtualSMC / SMCBatteryManager / SMCProcessor / SMCSuperIO | 1.3.9 |
-| WhateverGreen | 1.7.2 |
-| AppleALC | 1.9.8（`layout-id 11`） |
-| VoodooI2C 2.9.1 / VoodooI2CHID 1.0 / VoodooInput 1.1.7 | — |
-| VoodooPS2Controller | 2.3.8 |
-| itlwm | 2.3.0（+ HeliPort） |
-| IntelBluetoothFirmware / IntelBTPatcher | 2.5.0 |
-| BlueToolFixup | 2.7.3 |
-| NVMeFix | 1.1.4 |
-| PC711ProbeForce | 1.8.2（自制） |
-| displayplacer | 1.4.0（Intel） |
+| 组件 | 15.8.5 | 26.7.5 |
+|---|---|---|
+| macOS | 15.8.5 (24H350) / Darwin 24.6.0 | **26.7.5 (25G450) / Darwin 25.6.0** |
+| 机型伪装 | MacBookPro16,3 | **MacBookPro16,1** |
+| OpenCore | 1.0.x（`LauncherOption=Full`） | 同 |
+| Lilu | 1.7.3 | 1.7.3 |
+| VirtualSMC / SMCBatteryManager / SMCProcessor / SMCSuperIO | 1.3.9 | 1.3.9 |
+| WhateverGreen | 1.7.2 | 1.7.2 |
+| AppleALC | 1.9.8（layout 11） | 1.9.8（`layout-id 7` / `alc-layout-id 11`） |
+| **SimpleHDA** | — | **1.0.4** |
+| VoodooI2C / VoodooI2CHID / VoodooInput | 2.9.1 / 1.0 / 1.1.7 | 2.9.1 / 1 / 1.1.7 |
+| VoodooPS2Controller | 2.3.8 | 2.3.8 |
+| 无线 | itlwm 2.3.0 + HeliPort | **ForbiddenItlwm 0.8.0-alpha.2**（无客户端） |
+| IntelBluetoothFirmware / IntelBTPatcher | 2.5.0 | 2.5.0 |
+| BlueToolFixup | 2.7.3 | 2.7.3 |
+| NVMeFix | 1.1.4 | 1.1.4 |
+| PC711ProbeForce | 1.8.2（自制，已加载） | 未加载（Apple 原生接管） |
+| IOHIDFamily 补丁 | 不需要 | **79 字节补丁（MinKernel 25.0.0）** |
 
-boot-args：`-v debug=0x100 keepsyms=1 -igfxblt alcverbs=1`
-（`alcverbs=1` 是外放补丁的前提，**不可去掉**；稳定后可去掉 `-v`）
+boot-args（15.8.5）：`-v debug=0x100 keepsyms=1 -igfxblt alcverbs=1`
+
+boot-args（26）：`-v debug=0x100 keepsyms=1 -igfxblt alcverbs=1 -ibtcompatbeta revpatch=sbvmm -alcbeta -itlawdloff itlwm_he=1`
+
+> `alcverbs=1` 是外放补丁的前提（两套系统都不可去掉）；稳定后可去掉 `-v`。
 
 ## 八、验证与遗留
 
-- 已逐项实测并留了命令输出的：显示/显卡、亮度、触屏、键盘、触摸板、Wi-Fi、蓝牙、
-  耳机、外放、电池、充电、NVMe、HiDPI、**USB-C 视频输出（能出画面）**。
-- **已知受限（非配置可解）**：原装 PM991a 掉 PCIe 链路 → 冷启动需重试、合盖睡觉醒 panic。
-  详见 `docs/06` 第 8–11 节与 `evidence/12`、`evidence/13`；根治需换 2242 盘。
-- **未验证**：拔 U 盘冷启动后的最终确认、关机 8 小时掉电复测、竖屏下触屏坐标、
-  内置麦克风录音、外接屏分辨率/扩展模式/DP 音频、USB-C 转 RJ45 实测。
-  详见 `docs/11-验证记录.md` 第 8 节。
+- 已实测并留命令输出的：显示/显卡、亮度、触屏、键盘、触摸板、Wi-Fi、蓝牙、耳机、外放、**摄像头（前/后）**、电池、充电、
+  NVMe、HiDPI、USB-C 视频输出（15.8.5）；26 上另加 kext 基线、boot-args、拔键盘 panic 与补丁、
+  电池与散热基线（`evidence/14`–`17`）。
+- **已知受限（非配置可解）**：原装 PM991a 掉 PCIe 链路 → 冷启动需重试、合盖睡觉醒 panic（两个系统都一样）。
+- **26 待做**：HiDPI override、旋转、USB-C 视频输出复测、竖屏触屏坐标、
+  把 26 的 EFI 二进制补进仓库（`docs/21` 第四节）。
 
 ## 九、免责声明
 
 - 黑苹果是非官方安装方式，**不保证稳定与安全**，重要数据请自行备份。
-- 仓库内 kext 版权归原作者（Lilu/AppleALC/VirtualSMC/WhateverGreen/NVMeFix 等为 BSD/GPL），
-  本仓库只做**版本固定与归档**，请以官方 release 为准。
-- config.plist 中三码已置空/替换，**请勿直接使用**，更不要拿去登录他人 iCloud。
+- 仓库内 kext 版权归原作者（Acidanthera 系、OpenIntelWireless、VoodooI2C、ForbiddenItlwm、SimpleHDA 等），
+  本仓库只做**版本固定与归档**，请以官方发布为准。
+- `config.plist` 中三码已置空/替换，**请勿直接使用**，更不要拿去登录他人 iCloud。
 - 文档与脚本采用 MIT 许可，见 `LICENSE`。
-- 请勿用于二手翻新冒充正品 Mac 等场景。
 
 ## 十、致谢
 
 - [Acidanthera](https://github.com/acidanthera)：OpenCore / Lilu / AppleALC / VirtualSMC / WhateverGreen / NVMeFix / VoodooPS2
 - [OpenIntelWireless](https://github.com/OpenIntelWireless)：itlwm / HeliPort / IntelBluetoothFirmware
 - [VoodooI2C](https://github.com/VoodooI2C/VoodooI2C)：触屏与 GPIO
+- ForbiddenItlwm、SimpleHDA：Darwin 25 上的无线与外放方案
 - [jakehilborn/displayplacer](https://github.com/jakehilborn/displayplacer)：分辨率与旋转命令行
-- deepin 社区 & 远景论坛同机型帖：ALC287 功放 COEF 的线索
+- deepin 社区 & 远景论坛同机型贴：ALC287 功放 COEF、IOHIDFamily 补丁的线索
