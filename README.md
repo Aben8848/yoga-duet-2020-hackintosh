@@ -41,6 +41,8 @@ git clone https://github.com/Aben8848/yoga-duet-2020-hackintosh.git
 | USB-C 视频输出 | ✅ | 待复刻 | 核显已暴露 2 个 DP connector（`docs/13`） |
 | **摄像头（前 / 后）** | ✅ | ✅ | **两路都是 USB UVC，原生驱动**（`com.apple.UVCService`）；AVFoundation 枚举 2 设备，最高 2592×1944@30，见 `docs/22` |
 | 读卡器 / 指纹 | ❌ | ❌ | 无 macOS 驱动 |
+
+> 两套系统是**同一份 EFI** 引导的：合并配置见 [`EFI-双系统/`](EFI-双系统/README.md)，驱动靠 `MinKernel/MaxKernel` 分域，完整二进制在 Release 附件里。
 | 隔空投送 / 接力 | ❌ | ❌ | itlwm 系无 AWDL（`docs/14`） |
 
 > 逐项验证方式与"未验证清单"见 **`docs/11-验证记录.md`**；26 的实测基线见 **`evidence/14`–`evidence/17`**。
@@ -86,6 +88,10 @@ git clone https://github.com/Aben8848/yoga-duet-2020-hackintosh.git
 ├── EFI/                            # ★ 15.8.5 的完整可启动 EFI（含二进制）
 │   ├── BOOT/BOOTx64.efi
 │   └── OC/{ACPI,Drivers,Kexts,Resources,Tools,config.plist,OpenCore.efi}
+├── EFI-双系统/                      # ★ 15.8.5 + 26 共用的合并 EFI（脱敏；kexts 按清单自备）
+│   ├── BOOT/BOOTx64.efi
+│   ├── config.plist                # MinKernel/MaxKernel 分域 + IOHIDFamily 补丁 + Timeout 5
+│   └── OC/{ACPI,Drivers,Kexts/清单.md,OpenCore.efi}
 ├── docs/
 │   ├── 01-硬件与BIOS.md
 │   ├── 02-安装与引导.md

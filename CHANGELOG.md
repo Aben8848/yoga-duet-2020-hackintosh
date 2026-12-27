@@ -5,6 +5,36 @@
 
 ---
 
+## v2.2 — 2026-12-27（把内建 ESP 实际在用的合并 EFI 收进仓库）
+
+### 结论
+- 仓库此前只有 `EFI/`（15.8.5 专用）和 `docs/21` 的**变更清单**，没有 26 那一侧的实物。
+  这次把 1401 U 盘上、由部署脚本写进内建 ESP（`disk0s1`）的 `EFI_内建ESP_双系统_20261227` 收进仓库。
+- 它一套 `config.plist` 同时引导 **15.8.5（kernel 24.x）** 与 **26.7.5（kernel 25.x）**：
+  `itlwm` 用 `MaxKernel 24.99.99`、`ForbiddenItlwm` 用 `25.0.0–25.99.99`、`SimpleHDA` 用 `MinKernel 25.0.0`、
+  `PC711ProbeForce` 用 `20.0.0–24.99.99`，IOHIDFamily 补丁只在 25.x 打。实测可用。
+- 引导行为落实到配置里：`Timeout = 5`、`PickerMode External` + `OpenCanopy`、`PickerAttributes 17`。
+  UEFI 阶段没有触摸屏驱动，拔了键盘就只能靠「5 秒超时 + `bless --setBoot` 定的默认项」兜住，
+  或插 USB 鼠标在选单里点 —— 这一点写进了 `EFI-双系统/README.md` 第五节。
+
+### 变更
+- 新增 `EFI-双系统/`：`config.plist`（脱敏）、`BOOT/BOOTx64.efi`、`OC/OpenCore.efi`、
+  `OC/ACPI/*.aml`（11 个 SSDT）、`OC/Drivers/*.efi`（5 个）、`OC/Kexts/清单.md`、`README.md`。
+  共 20 个文件、约 1.9 MB 入仓。
+- 新增 `EFI-双系统/OC/Kexts/清单.md`：27 个 kext 的 Bundle ID、版本、启用状态、
+  `MinKernel/MaxKernel` 分域、体积、**整目录 sha256 前缀**、来源仓库。kexts 二进制不入仓（64 MB，
+  且多为第三方产物），按清单自备；完整包放在本仓 Release 附件。
+- 新增 `EFI-双系统/README.md`：分域原理表、缺什么怎么补、装回机器的五步、19 个文件的 sha256、引导行为。
+- `README` 结构树加 `EFI-双系统/`，状态表后加一句「两套系统是同一份 EFI 引导的」指路。
+
+### 脱敏
+- `config.plist`：`SystemSerialNumber` / `MLB` / `SystemUUID` / `ROM` 全部换成占位值
+  （`REPLACEWITHGENSMBIOS`、`REPLACEWITHGENSMBIOSMLB`、全 0 UUID、全 0 ROM），机型 `MacBookPro16,1` 保留。
+- `itlwm.kext` 的 `Contents/Info.plist` 里硬编码的 SSID 抹成 `REPLACE_WITH_YOUR_SSID`（全树 2 处）。
+- 全树复查 `C02ZK41MJGH6|C0282930J9JG36A8P|8F3C1A52|/Users/ben|BendeMacBook|zxyssdt|192.168` 无命中。
+
+---
+
 ## v2.1 — 2026-12-27（更正：摄像头两路可用，纯 USB UVC 原生驱动）
 
 ### 结论
