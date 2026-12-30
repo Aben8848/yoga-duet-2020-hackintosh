@@ -5,6 +5,57 @@
 
 ---
 
+## v2.3 — 2026-12-30（26 单系统：睡眠/合盖唤醒根治 + EFI 与 kext 清单入仓）
+
+### 结论
+- **"屏幕一黑就再也醒不了"不是驱动问题，是三星 PM991a 在 S3 恢复时掉 PCIe 链路。**
+  `pmset -g log` 定格在 `Failure during wake: RP09(IONVMeController)`；
+  panic 串 `nvme: "3rd party NVMe controller. PCI link down ... VID=0xffff DID=0xffff" @IONVMeController.cpp:5848`，
+  崩溃线程 `IONVMeController::ThreadEntry`。`VID/DID=0xffff` 说明盘在 macOS 插手前就已不在总线上。
+- **配置层救不回来**：`NVMeFix`、`pci-aspm-default=0`（RP09 与下游口都注入）、
+  `hibernatemode 0/25`、关 dark wake、关 PowerNap、BIOS 关 ASPM/LTR —— 全部无效，
+  与 acidanthera/bugtracker#2494 的结论一致（PM981/PM991 系列 S3 高风险）。
+- **治本方向是"别用 S3"**：AOAC 机型（联想同族，OC-little 明文写过"采用 AOAC 技术的机器不具有 S3 睡眠功能"）
+  把 DSDT 的 `_S3` 更名 `XS3`，再补 `SSDT-DeepIdle` 让 `IOPMDeepIdleSupported` 成立，
+  系统睡眠落到 **S0 深度空闲（Deep Idle）**，NVMe 不掉链路。
+- **实测**：合盖接电 169 s、空闲电池 475 s、合盖电池 387 s，三次全部 `Wake from Deep Idle`
+  （唤醒 1～3 秒，合盖那次 `WakeTime 2.351 s`），**零 `Failure`、零新 panic**；改前同期唯一 panic 仍是 21:14:55 那次。
+- **不再靠"关睡眠"凑合**：`SleepDisabled=0`，空闲睡眠恢复（接电 15 分钟 / 电池 5 分钟）。
+
+### 变更
+- 新增 `EFI-Tahoe-单系统-20261230/`：内建 ESP 实际在用的 26 单系统 EFI 脱敏副本 ——
+  `BOOT/BOOTx64.efi`、`OC/OpenCore.efi`、`OC/config.plist`（含 `_S3→XS3` 补丁、`SSDT-DeepIdle`、`SysReport=false`）、
+  12 个 SSDT、5 个 Driver、`OC/Kexts/清单.md`（27 个 kext 的 Bundle ID / 版本 / 分域 / 大小 / sha256 前 16）、
+  `README.md`（三处差异、勿改清单、全文件 sha256、装回步骤、脱敏说明）。kext 二进制不入仓（约 58 MB），按清单自备。
+- 新增 `docs/23-睡眠与唤醒-S3掉盘到DeepIdle.md`：症状、两段取证、为什么"配置层修不好"的对照表、
+  路线 A（关睡眠，过渡）与路线 B（AOAC + Deep Idle，最终）的取舍、四步实施（含 iasl 从清华 Homebrew 镜像取的可行路径）、
+  `pmset` 参数表、"看三行就知道成功还是失败"的判读法、实测表、已知边界（整夜未验、唤醒补丁不需要、双系统要补条件还原 SSDT）。
+- 新增 `scripts/sleep/sleeplog.py` + `scripts/sleep/install-sleeplog.sh`：每 60 秒扫 `pmset -g log`，
+  把 `Entering Sleep`/`Wake from`/`DarkWake from`/`Failure` 按"时间戳+类型+内容"去重后追加到
+  `~/Library/Logs/sleeplog/睡眠记录.txt`。**注意不要写到 `~/Documents/`**：LaunchAgent 进程没有"文稿"目录的 TCC 授权，
+  会 `Operation not permitted`（本机踩过）。
+- 新增 `evidence/19-sleep-aoac-deepidle-20261230.txt`：改前 pmset 失败行 + panic 摘要、改动三处、
+  改后 7 条完整睡眠/唤醒日志、`pmset -g custom` 快照。
+- `README`：头部补一句现状；状态表"睡眠"从 ⚠️ 改为 **✅ Deep Idle 可用**（26 侧）；
+  结构树加 `EFI-Tahoe-单系统-20261230/`、`docs/23`、`evidence/19`、`scripts/sleep/`；
+  "最容易卡住的点"新增第 8 条（屏幕一黑再也醒不了 = 盘在 S3 恢复掉总线）；
+  第八节"已知受限"改为"睡眠侧已在 26 绕开、15.8.5 未改"，并把"整夜掉电"列进 26 待做。
+- `EFI/`（15.8.5）与 `EFI-双系统/` 保持归档，不再更新。
+
+### 脱敏
+- `EFI-Tahoe-单系统-20261230/OC/config.plist` 的 `PlatformInfo/Generic` 全部置占位值：
+  `SystemSerialNumber = C02XXXXXXXXX`、`MLB = 00000000000000000`、
+  `SystemUUID = 00000000-0000-0000-0000-000000000000`、`ROM = 00 00 00 00 00 00`；克隆后必须换成自己的。
+- `evidence/19` 里 SSD 序列号写作"SN 已脱敏"；全文不含用户名、本机路径、硬件 UUID。
+- 睡眠记录脚本用 `$HOME` / `os.path.expanduser`，安装器按当前用户生成 plist，不含任何固定路径。
+
+### 边界
+- 整夜（8 h+）睡眠与掉电速率未验证；`SSDT-LIDpatch-AOAC` 合盖唤醒补丁**没做也不需要**（本机开盖即醒）。
+- 冷启动仍需重试（PM991a 冷启动写超时是另一条路径，未改动）。
+- 双系统若要用这套方案，需补 `SSDT-NameS3-disable` / `SSDT-MethodS3-disable` 做非 Darwin 条件还原。
+
+---
+
 ## v2.2 — 2026-12-27（把内建 ESP 实际在用的合并 EFI 收进仓库）
 
 ### 结论
@@ -31,7 +82,8 @@
 - `config.plist`：`SystemSerialNumber` / `MLB` / `SystemUUID` / `ROM` 全部换成占位值
   （`REPLACEWITHGENSMBIOS`、`REPLACEWITHGENSMBIOSMLB`、全 0 UUID、全 0 ROM），机型 `MacBookPro16,1` 保留。
 - `itlwm.kext` 的 `Contents/Info.plist` 里硬编码的 SSID 抹成 `REPLACE_WITH_YOUR_SSID`（全树 2 处）。
-- 全树复查 `C02ZK41MJGH6|C0282930J9JG36A8P|8F3C1A52|/Users/ben|BendeMacBook|zxyssdt|192.168` 无命中。
+- 全树复查（本机三码 / 硬件 UUID / 用户名 / 主机名 / 无线 SSID / 内网网段各一条模式）**无命中**。
+  > 2026-12-30 补记：该行原先直接写出了被查的三码模式串，等于把要藏的东西写进审计记录，本次已改为描述性表述。
 
 ---
 

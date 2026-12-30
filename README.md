@@ -6,7 +6,8 @@
 > 本仓库现在覆盖**两套系统并存**：
 > **15.8.5 (24H350)** 是长期可用、几乎全功能的存档；
 > **26.7.5 (25G450 / Darwin 25.6.0)** 是 2026-12 新装通的 Tahoe ——
-> 无线、外放、触屏、触摸板、磁吸键盘全部可用，**拔键盘不再 panic**。
+> 无线、外放、触屏、触摸板、磁吸键盘全部可用，**拔键盘不再 panic**；
+> 2026-12-30 起 26 侧改为 **AOAC 禁止 S3 + S0 深度空闲（Deep Idle）**，睡眠与合盖唤醒实测可用（`docs/23`）。
 >
 > 一套 EFI 带两个系统（kext 按内核版本分域），开机可用 USB 鼠标选系统、5 秒超时自动进默认。
 
@@ -35,7 +36,7 @@ git clone https://github.com/Aben8848/yoga-duet-2020-hackintosh.git
 | 耳机输出 | ✅ | ✅ | AppleALC 1.9.8，自动切换 |
 | **内置扬声器（外放）** | ✅ COEF 守护 | ✅ **SimpleHDA 1.0.4 + AppleALC 协作 + 按需 COEF** | 见 `docs/19` |
 | 电池 / 充电 | ✅ | ✅ | 137 循环，健康 88.2% |
-| 睡眠 | ⚠️ 受限 | ⚠️ 受限 | PM991a 掉 PCIe 链路（`docs/06`），与系统版本无关 |
+| **睡眠 / 唤醒** | ⚠️ 受限 | ✅ **Deep Idle 可用** | 26 侧 `_S3`→`XS3` + `SSDT-DeepIdle` 绕开 PM991a 掉链路；合盖/空闲各验两次无 panic（`docs/23`） |
 | 冷启动（关机再开） | ⚠️ 要试几次 | ⚠️ 同上 | 同一根因，配置层无解 |
 | HiDPI 缩放 | ✅ 960×600 | 待复刻 | 26 上还没做 EDID override |
 | USB-C 视频输出 | ✅ | 待复刻 | 核显已暴露 2 个 DP connector（`docs/13`） |
@@ -88,9 +89,14 @@ git clone https://github.com/Aben8848/yoga-duet-2020-hackintosh.git
 ├── EFI/                            # ★ 15.8.5 的完整可启动 EFI（含二进制）
 │   ├── BOOT/BOOTx64.efi
 │   └── OC/{ACPI,Drivers,Kexts,Resources,Tools,config.plist,OpenCore.efi}
-├── EFI-双系统/                      # ★ 15.8.5 + 26 共用的合并 EFI（脱敏；kexts 按清单自备）
+├── EFI-双系统/                      # 15.8.5 + 26 共用的合并 EFI（脱敏；kexts 按清单自备）
 │   ├── BOOT/BOOTx64.efi
 │   ├── config.plist                # MinKernel/MaxKernel 分域 + IOHIDFamily 补丁 + Timeout 5
+│   └── OC/{ACPI,Drivers,Kexts/清单.md,OpenCore.efi}
+├── EFI-Tahoe-单系统-20261230/       # ★★ 推荐：26 单系统 + AOAC 禁 S3 + Deep Idle（脱敏；kexts 按清单自备）
+│   ├── README.md                   # 三处差异、勿改清单、全文件 sha256、装回步骤
+│   ├── BOOT/BOOTx64.efi
+│   ├── OC/config.plist             # 含 _S3→XS3 补丁、SSDT-DeepIdle、SysReport=false
 │   └── OC/{ACPI,Drivers,Kexts/清单.md,OpenCore.efi}
 ├── docs/
 │   ├── 01-硬件与BIOS.md
@@ -114,7 +120,8 @@ git clone https://github.com/Aben8848/yoga-duet-2020-hackintosh.git
 │   ├── 19-Tahoe-外放-SimpleHDA与ALC287.md
 │   ├── 20-散热与电池优化.md         # ★ 风扇在 macOS 侧不可见的实测与 YogaSMC 路径
 │   ├── 21-EFI变更清单-15.8到26.md   # ★ 照着改就能得到 26 合并配置
-│   └── 22-摄像头-UVC原生可用.md    # ★ 更正旧结论：前/后摄都是 UVC，原生可用
+│   ├── 22-摄像头-UVC原生可用.md    # ★ 更正旧结论：前/后摄都是 UVC，原生可用
+│   └── 23-睡眠与唤醒-S3掉盘到DeepIdle.md  # ★ 26 睡眠/合盖 awake panic 的治本方案（AOAC + Deep Idle）
 ├── screenshots/
 ├── evidence/
 │   ├── 01–13 …                     # 15.8.5 时代的命令原始输出
@@ -122,12 +129,16 @@ git clone https://github.com/Aben8848/yoga-duet-2020-hackintosh.git
 │   ├── 15-bootargs-and-base-tahoe26.txt
 │   ├── 16-panic-iohid-didterminate.txt
 │   ├── 17-power-battery-tahoe26.txt
-│   └── 18-cameras-tahoe26.txt      # 两路 UVC 的枚举与格式
+│   ├── 18-cameras-tahoe26.txt      # 两路 UVC 的枚举与格式
+│   └── 19-sleep-aoac-deepidle-20261230.txt   # 改前 S3 失败与改后 Deep Idle 唤醒的原始日志
 ├── scripts/
 │   ├── alc287-amp.sh               # 写功放 COEF（按需版：没在播就退出）
 │   ├── install-alc287-amp.sh       # 装成 LaunchAgent（RunAtLoad --force + 每 2 秒按需）
 │   ├── check-hid-patch.sh          # 校验 IOHIDFamily 补丁定位 + 回看 panic
 │   ├── camera-check.sh             # 枚举摄像头（AVFoundation，只读，不弹权限）
+│   ├── sleep/
+│   │   ├── sleeplog.py             # 扫 pmset 日志，记录每次睡眠/唤醒/失败
+│   │   └── install-sleeplog.sh     # 装成 LaunchAgent（每 60 秒追加到 ~/Library/Logs/sleeplog/）
 │   ├── hidpi/ rotate/              # 15.8.5 时代的显示相关脚本
 │   ├── power/
 │   │   ├── battery-watch.sh        # 判定"插着电却在掉电"
@@ -141,8 +152,9 @@ git clone https://github.com/Aben8848/yoga-duet-2020-hackintosh.git
     └── displayplacer
 ```
 
-> 26 的 EFI 二进制（`config.plist` + `ForbiddenItlwm.kext` + `SimpleHDA.kext`）**尚未发布**，
-> 原因与补齐方式见 `docs/21` 第四节；在那之前，用 `docs/21` 的变更清单改 `EFI/` 即可复刻。
+> 26 单系统的 EFI 现已在 **`EFI-Tahoe-单系统-20261230/`** 发布（config + ACPI + Drivers + kext 清单，
+> 二进制 config 已脱敏；kext 体量大不入仓，按清单自备，完整包在 Release 附件）。
+> 15.8.5 与双系统两份 EFI 保留作归档。
 
 ## 五、快速开始
 
@@ -207,9 +219,20 @@ OpenCore **不能**在选单里切 `config.plist`。做法是 kext 按 `MinKerne
 
 ### 7. 三星 PM991a 会 75 秒写超时 + 掉 PCIe 链路
 
-`PC711ProbeForce` 必须抢在 `AppleNVMe` 前接管；链路掉线（冷启动重试、合盖睡觉醒 panic）**配置层无解**。
-26 上这个自制 kext 未被加载（NVMe 由 Apple 原生驱动接管），但 26 当天仍出现过一次 link down panic —— 治本仍是换 2242 盘。
+`PC711ProbeForce` 必须抢在 `AppleNVMe` 前接管；链路掉线（冷启动重试、合盖睡觉醒 panic）在 **S3 路径上配置层无解**。
+26 上这个自制 kext 未被加载（NVMe 由 Apple 原生驱动接管），26 当天也出现过 link down panic —— 换 2242 盘仍是治本。
 → `docs/06`、`docs/21`
+
+### 8. 26 上"屏幕一黑就再也醒不了" = 盘在 S3 恢复时掉总线
+
+不是驱动装错，也不是 USB 问题。`pmset -g log` 里定格在
+`Failure during wake: RP09(IONVMeController)`，panic 串是
+`PCI link down ... VID=0xffff DID=0xffff @IONVMeController.cpp:5848`。
+`NVMeFix`、`pci-aspm-default=0`、关 dark wake、关 PowerNap、BIOS 关 ASPM/LTR 全部无效 ——
+盘在 macOS 插手前就掉了。AOAC 机型本就不该有 S3，所以做法是**让系统别用 S3**：
+`_S3`→`XS3` 改名 + `SSDT-DeepIdle`（`LPS0`/`LXEN` 返回 1），睡眠改走 S0 深度空闲，
+NVMe 不掉链路，唤醒 1～3 秒。
+→ `docs/23`、`evidence/19`、`EFI-Tahoe-单系统-20261230/`
 
 ## 七、版本清单
 
@@ -243,9 +266,9 @@ boot-args（26）：`-v debug=0x100 keepsyms=1 -igfxblt alcverbs=1 -ibtcompatbet
 - 已实测并留命令输出的：显示/显卡、亮度、触屏、键盘、触摸板、Wi-Fi、蓝牙、耳机、外放、**摄像头（前/后）**、电池、充电、
   NVMe、HiDPI、USB-C 视频输出（15.8.5）；26 上另加 kext 基线、boot-args、拔键盘 panic 与补丁、
   电池与散热基线（`evidence/14`–`17`）。
-- **已知受限（非配置可解）**：原装 PM991a 掉 PCIe 链路 → 冷启动需重试、合盖睡觉醒 panic（两个系统都一样）。
-- **26 待做**：HiDPI override、旋转、USB-C 视频输出复测、竖屏触屏坐标、
-  把 26 的 EFI 二进制补进仓库（`docs/21` 第四节）。
+- **已知受限**：原装 PM991a 掉 PCIe 链路 → 冷启动仍需重试；**睡眠侧已在 26 上绕开**（AOAC 禁 S3 + Deep Idle，
+  合盖/空闲各验两次、接电/电池都过，无 `Failure`、无新 panic）。15.8.5 侧未改。
+- **26 待做**：HiDPI override、旋转、USB-C 视频输出复测、竖屏触屏坐标；**整夜（8 h+）睡眠掉电与稳定性**待观察。
 
 ## 九、免责声明
 

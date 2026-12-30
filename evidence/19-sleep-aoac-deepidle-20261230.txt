@@ -1,0 +1,110 @@
+# 19 · 睡眠与唤醒取证（AOAC 禁止 S3 + Deep Idle，2026-12-30）
+
+机型：Lenovo YOGA Duet IML 2020（82E9），i5-10210U / 16 GB / 三星 PM991a 512 GB
+（`SAMSUNG MZALQ512HALU-000L2`，FW `AL2QFXV7`，SN 已脱敏）
+系统：macOS 26.7.5（25G450）/ Darwin 25.6.0 / SMBIOS `MacBookPro16,1`
+
+---
+
+## 1. 改前：S3 恢复失败 → IONVMeFamily panic
+
+pmset 日志（`pmset -g log`）：
+
+```text
+2026-12-30 21:14:55  Sleep    Entering Sleep state due to '': Using AC (Charge:0%)
+2026-12-30 21:14:55  Failure  Failure during wake: RP09(IONVMeController) : Some drivers failed to handle setPowerState panic
+```
+
+Kernel panic（`/Library/Logs/DiagnosticReports/Kernel-2026-12-30-211451.panic`，摘要）：
+
+```text
+panic(cpu 4 caller 0xffffff800fcb9d6e): nvme: "3rd party NVMe controller. PCI link down.
+Delete IO submission queue. fBuiltIn=1 MODEL=SAMSUNG MZALQ512HALU-000L2 FW=AL2QFXV7
+CSTS=0xffffffff US[1]=0x0 US[0]=0x109 VID=0xffff DID=0xffff CRITICAL_WARNING=0x0.
+" @IONVMeController.cpp:5848
+Panicked task ... pid 0: kernel_task
+com.apple.iokit.IONVMeFamily : __ZN16IONVMeController11ThreadEntryEv + 0x135
+Boot args: -v keepsyms=1 -igfxblt alcverbs=1 -ibtcompatbeta revpatch=sbvmm -alcbeta -itlawdloff itlwm_he=1 igfxagdc=0 -igfxcdc
+```
+
+要点：`VID=0xffff DID=0xffff` 表示盘在唤醒瞬间已不在 PCIe 总线上；崩溃发生在
+NVMe 驱动的队列线程，与 USB / EC / 显卡无关。
+
+---
+
+## 2. 改动
+
+| 位置 | 内容 |
+|---|---|
+| `ACPI/Patch` | `_S3 to XS3 (AOAC 禁止S3)`：Find `5F53335F` → Replace `5853335F`，`TableSignature=DSDT`，Enabled |
+| `ACPI/Add` | `SSDT-DeepIdle.aml`（94 B，sha256 前 16 `95039c58ebd7bb2e`），Enabled |
+| `Misc/Debug` | `SysReport` 由 `true` → `false`（取证完毕即关） |
+
+SSDT-DeepIdle 源码（OC-little 01-3 原样）：
+
+```asl
+DefinitionBlock ("", "SSDT", 2, "OCLT", "IDLE", 0)
+{
+    Scope (_SB)  { Method (LPS0, 0, NotSerialized) { If (_OSI ("Darwin")) { Return (One) } } }
+    Scope (_GPE) { Method (LXEN, 0, NotSerialized) { If (_OSI ("Darwin")) { Return (One) } } }
+}
+```
+
+---
+
+## 3. 改后：全部走 Deep Idle
+
+```text
+2026-12-30 22:19:33  Sleep  Entering Sleep state due to 'Clamshell Sleep':TCPKeepAlive=disabled Using AC (Charge:100%) 169 secs
+2026-12-30 22:22:22  Wake   Wake from Deep Idle [CDNVA] : due to XDCI/HID Activity Using AC (Charge:100%)
+2026-12-30 22:51:42  Sleep  Entering Sleep state due to 'Idle Sleep':TCPKeepAlive=disabled Using Batt (Charge:100%) 475 secs
+2026-12-30 22:59:37  Wake   Wake from Deep Idle [CDNVA] : due to XDCI/UserActivity Assertion Using BATT (Charge:100%) 139 secs
+2026-12-30 23:02:03  Wake   DarkWake to FullWake from Deep Idle [CDNVA] : due to UserActivity Assertion Using BATT (Charge:98%) 4 secs
+2026-12-30 23:02:22  Sleep  Entering Sleep state due to 'Clamshell Sleep':TCPKeepAlive=disabled Using Batt (Charge:97%) 387 secs
+2026-12-30 23:08:49  Wake   Wake from Deep Idle [CDNVA] : due to XDCI/HID Activity Using BATT (Charge:97%)
+```
+
+- 三次睡眠（合盖接电 / 空闲电池 / 合盖电池）**全部** `Wake from Deep Idle`
+- 无 `Failure during wake`，`/Library/Logs/DiagnosticReports/` 无新增 `Kernel-*.panic`
+  （最新仍是改前的 21:14:55）
+- 唤醒耗时：合盖那次 `WakeTime: 2.351 sec`，其余 1～4 秒量级
+
+对比改前同一台机器的 `Failure during wake: RP09(IONVMeController)` —— 路径已经从 S3 换掉了。
+
+---
+
+## 4. 电源策略快照
+
+`pmset -g custom`：
+
+```text
+Battery Power:
+ sleep                5
+ displaysleep         5
+ disksleep            0
+ hibernatemode        0
+ standby              0
+ autopoweroff         0
+ powernap             0
+ tcpkeepalive         0
+ proximitywake        0
+ lidwake              1
+AC Power:
+ sleep                15
+ displaysleep         10
+ disksleep            0
+ ... （其余同上，womp 0）
+```
+
+`pmset -g`：`SleepDisabled 0`（必须为 0，否则根本不进睡）
+
+---
+
+## 5. 结论
+
+1. 根因不是驱动装错、不是 USB，而是 **PM991a 在 S3 恢复时掉 PCIe 链路**；
+   `NVMeFix`、`pci-aspm-default=0`、关 dark wake、关 PowerNap 都已试过，均无效。
+2. AOAC 机型本来就不该有 S3。把 `_S3` 改名 + 补 `SSDT-DeepIdle` 后，
+   系统睡眠落到 **S0 Deep Idle**，NVMe 不掉链路，唤醒正常。
+3. 遗留：整夜（8 h+）掉电与稳定性尚未验证；合盖唤醒补丁（`SSDT-LIDpatch-AOAC`）
+   **不需要**（本机开盖即醒）。详见 `docs/23`。
