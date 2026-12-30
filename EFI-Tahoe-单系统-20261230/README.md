@@ -13,7 +13,7 @@ OpenCore EFI 的脱敏副本。系统为 **macOS 26.7.5（25G450 / Darwin 25.6.0
 | **`EFI-Tahoe-单系统-20261230/`** | **本目录**：26 单系统 + AOAC 禁止 S3 + 电源空闲管理 | **当前推荐** |
 
 > 本目录的 kext 二进制不入仓（合计约 58 MB），按 [`OC/Kexts/清单.md`](OC/Kexts/清单.md) 自备；
-> 完整可引导包见本仓 Release 附件 `EFI-Tahoe-单系统-20261230.zip`。
+> 完整可引导包见本仓 Release 附件 `EFI-Tahoe-single-20261230.zip`。
 
 ---
 
